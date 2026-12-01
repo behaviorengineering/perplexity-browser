@@ -90,6 +90,14 @@ Discover schemas with `GetDynamicTools` (or the host's MCP schema tool) on `user
 perplexity_session  action=status  session_id=<optional>
 ```
 
+If Search, export, or login looks wrong, call diagnose before `status` or `research`. Diagnose inspects the tab and does **not** Goto or Reload:
+
+```text
+perplexity_session  action=diagnose  session_id=<optional>
+```
+
+Read `hints`, `compose_visible`, `would_idle` / `would_goto` / `would_reload`, `logged_in`, and `navigated` (always false). Diagnose cannot see Cursor MCP Connection closed or a SIGKILL of the binary.
+
 If not logged in: tell the user to complete sign-in in the headed window, then:
 
 ```text
@@ -98,7 +106,7 @@ perplexity_session  action=wait_for_login
 
 With `PERPLEXITY_BROWSER_CDP_URL` set, the MCP auto-launches Chrome when CDP is down. No manual script step unless auto-launch is disabled or the profile is locked by another Chrome.
 
-Other actions: `close` (stops window; keeps profile), `cancel` (abort in-flight wait).
+Other actions: `diagnose` (read-only snapshot), `close` (stops window; keeps profile), `cancel` (abort in-flight wait).
 
 ### 3. Research
 
@@ -168,7 +176,7 @@ Export order:
 
 | Tool | Use |
 |------|-----|
-| `perplexity_session` | Login status, wait for human login, close, cancel |
+| `perplexity_session` | Login status, diagnose (no navigate), wait for human login, close, cancel |
 | `perplexity_research` | New thread; `deep` or `search`; submit; wait; extract |
 | `perplexity_continue` | Follow-up on active (or named) thread |
 | `perplexity_export` | Share UI → markdown file; `export_manual` → ask user to Share/copy |

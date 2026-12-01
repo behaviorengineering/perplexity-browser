@@ -112,6 +112,7 @@ func (m *Manager) Export(ctx context.Context, threadID, format, saveDir, session
 		uiErr = scrapeErr
 	}
 
+	m.recordExport("", "", result.StatusExportManual)
 	out.Status = result.StatusExportManual
 	out.Message = exportManualHint
 	if uiErr != nil {
@@ -122,7 +123,16 @@ func (m *Manager) Export(ctx context.Context, threadID, format, saveDir, session
 	return out
 }
 
+func (m *Manager) recordExport(method, path, status string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.lastExportMethod = method
+	m.lastExportPath = path
+	m.lastExportStatus = status
+}
+
 func (m *Manager) finishExportOK(out result.Export, path, method string) result.Export {
+	m.recordExport(method, path, result.StatusOK)
 	body, _ := os.ReadFile(path)
 	preview, trunc := previewMarkdown(string(body), exportPreviewChars)
 	out.Status = result.StatusOK
