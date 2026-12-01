@@ -60,22 +60,22 @@ type diagnoseSnap struct {
 }
 
 // Diagnose inspects the current tab without Goto, Reload, or launching Chrome.
-func (m *Manager) Diagnose(ctx context.Context, sessionID string) result.Diagnose {
+func (m *Manager) Diagnose(ctx context.Context, sessionID string) (result.Diagnose, error) {
 	if ctx == nil {
-		return result.Diagnose{
-			Base: result.Base{Status: result.StatusError, Message: "diagnose: context is required"},
-		}
+		return result.Diagnose{}, newErr("Diagnose", CodeInvalid, "context is required", nil)
 	}
 	sessionID = m.resolveSessionID(sessionID)
-	st := m.ensureThreadFromState(sessionID)
+	st, err := m.ensureThreadFromState(ctx, sessionID)
+	if err != nil {
+		return result.Diagnose{Base: result.Base{SessionID: sessionID}}, err
+	}
 	snap := m.gatherDiagnoseSnap(sessionID, st)
 	out := snap.toResult()
 	out.PageWatch = m.copyLastWatch()
 	if snap.InspectErr != "" {
-		out.Status = result.StatusError
-		out.Message = snap.InspectErr
+		return out, newErr("Diagnose", CodeUnavailable, snap.InspectErr, nil)
 	}
-	return out
+	return out, nil
 }
 
 func (m *Manager) gatherDiagnoseSnap(sessionID string, st threadState) diagnoseSnap {

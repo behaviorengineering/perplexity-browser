@@ -3,7 +3,7 @@ package cli
 import "fmt"
 
 func agentOperatingGuide() string {
-	return fmt.Sprintf(`perplexity-browser-mcp %s — headed Playwright MCP for Perplexity Pro
+	return fmt.Sprintf(`perplexity-browser-mcp %s: headed Playwright MCP for Perplexity Pro
 
 ROLE & BOUNDARIES
   Exposes MCP tools over stdio; requires logged-in Chrome user data dir.
@@ -25,5 +25,6 @@ COMMANDS BY RISK & LIFECYCLE
 AUTOMATION RULES FOR AGENTS
   - Never commit Perplexity session cookies or user-data paths into git.
   - Unknown commands exit non-zero; bare invoke exits 0 with this guide.
+  - init supports --dry-run (no writes) and --yes / --force (overwrite, no TTY prompt).
 `, Version)
 }

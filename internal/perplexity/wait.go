@@ -118,79 +118,71 @@ func isGenerating(page playwright.Page) (bool, error) {
 	if page == nil {
 		return false, nil
 	}
+	if stopGeneratingControlVisible(page) {
+		return true, nil
+	}
+	ok, err := generatingFallbackButtonVisible(page)
+	if err != nil {
+		return false, err
+	}
+	if ok {
+		return true, nil
+	}
+	return generatingChromeVisible(page), nil
+}
 
-	// Prefer explicit Stop-generating controls (not bare Cancel / unrelated Stop labels).
+func stopGeneratingControlVisible(page playwright.Page) bool {
 	stopBtns := page.GetByRole("button", playwright.PageGetByRoleOptions{
 		Name: regexpStopGenerating,
 	})
-	if n, err := stopBtns.Count(); err == nil && n > 0 {
-		limit := n
-		if limit > 8 {
-			limit = 8
-		}
-		for i := 0; i < limit; i++ {
-			btn := stopBtns.Nth(i)
-			vis, _ := btn.IsVisible()
-			if !vis {
-				continue
-			}
-			name, _ := btn.GetAttribute("aria-label")
-			text, _ := btn.InnerText()
-			if looksLikeStopGenerating(name + " " + text) {
-				return true, nil
-			}
-		}
-	}
+	return anyVisibleBlobMatch(stopBtns, 8, looksLikeStopGenerating)
+}
 
-	// Fallback: scan a few visible buttons with tightened matcher (no bare "cancel").
+func generatingFallbackButtonVisible(page playwright.Page) (bool, error) {
 	btns := page.GetByRole("button")
 	n, err := btns.Count()
 	if err != nil {
 		return false, err
 	}
-	limit := n
-	if limit > 40 {
-		limit = 40
+	if n == 0 {
+		return false, nil
 	}
-	for i := 0; i < limit; i++ {
-		btn := btns.Nth(i)
-		vis, _ := btn.IsVisible()
-		if !vis {
-			continue
-		}
-		name, _ := btn.GetAttribute("aria-label")
-		text, _ := btn.InnerText()
-		if looksLikeStopGenerating(name + " " + text) {
-			return true, nil
-		}
-	}
+	return anyVisibleBlobMatch(btns, 40, looksLikeStopGenerating), nil
+}
 
-	// Status chrome only — never match "thinking/searching" inside the finished answer body.
+func generatingChromeVisible(page playwright.Page) bool {
+	match := func(blob string) bool {
+		return GeneratingTextPattern.MatchString(blob) || looksLikeStopGenerating(blob)
+	}
 	for _, sel := range GeneratingChromeSelectors {
-		loc := page.Locator(sel)
-		cn, err := loc.Count()
-		if err != nil || cn == 0 {
-			continue
-		}
-		limit := cn
-		if limit > 6 {
-			limit = 6
-		}
-		for i := 0; i < limit; i++ {
-			el := loc.Nth(i)
-			vis, _ := el.IsVisible()
-			if !vis {
-				continue
-			}
-			text, _ := el.InnerText()
-			aria, _ := el.GetAttribute("aria-label")
-			blob := text + " " + aria
-			if GeneratingTextPattern.MatchString(blob) || looksLikeStopGenerating(blob) {
-				return true, nil
-			}
+		if anyVisibleBlobMatch(page.Locator(sel), 6, match) {
+			return true
 		}
 	}
-	return false, nil
+	return false
+}
+
+func anyVisibleBlobMatch(loc playwright.Locator, limit int, match func(string) bool) bool {
+	n, err := loc.Count()
+	if err != nil || n == 0 {
+		return false
+	}
+	if n > limit {
+		n = limit
+	}
+	for i := 0; i < n; i++ {
+		el := loc.Nth(i)
+		vis, visErr := el.IsVisible()
+		if visErr != nil || !vis {
+			continue
+		}
+		name, _ := el.GetAttribute("aria-label")
+		text, _ := el.InnerText()
+		if match(name + " " + text) {
+			return true
+		}
+	}
+	return false
 }
 
 // looksLikeStopGenerating detects in-flight Stop controls without matching Cancel dialogs.

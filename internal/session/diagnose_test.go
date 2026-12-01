@@ -6,19 +6,22 @@ import (
 
 	"github.com/behaviorengineering/perplexity-browser/internal/config"
 	"github.com/behaviorengineering/perplexity-browser/internal/perplexity"
-	"github.com/behaviorengineering/perplexity-browser/internal/result"
 )
 
 func TestDiagnoseNilContext(t *testing.T) {
 	t.Parallel()
-	mgr := New(config.Config{SessionID: "test", UserDataDir: t.TempDir()}, nil)
-	out := mgr.Diagnose(nil, "test")
-	if out.Status != result.StatusError {
-		t.Fatalf("status %q want error", out.Status)
+	mgr := testManager(config.Config{SessionID: "test", UserDataDir: t.TempDir()})
+	out, err := mgr.Diagnose(nil, "test")
+	if err == nil {
+		t.Fatal("expected error")
 	}
-	if !strings.Contains(out.Message, "context is required") {
-		t.Fatalf("message %q", out.Message)
+	if CodeOf(err) != CodeInvalid {
+		t.Fatalf("code %q err=%v", CodeOf(err), err)
 	}
+	if !strings.Contains(err.Error(), "context is required") {
+		t.Fatalf("err %v", err)
+	}
+	_ = out
 	if out.Navigated {
 		t.Fatal("navigated must stay false")
 	}

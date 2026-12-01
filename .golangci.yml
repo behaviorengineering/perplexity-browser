@@ -21,7 +21,7 @@ linters:
       min-occurrences: 5
       ignore-tests: true
     gocognit:
-      min-complexity: 70
+      min-complexity: 20
     godot:
       period: true
       capital: true

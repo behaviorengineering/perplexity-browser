@@ -91,7 +91,7 @@ func TestMCPClientDiagnoseDoesNotNavigate(t *testing.T) {
 	}
 	before := page.URL()
 
-	mgr := session.New(testConfig(t), slog.Default())
+	mgr := newTestManager(t)
 	mgr.AttachPageForTest(page)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -205,7 +205,7 @@ func TestMCPClientExportSavesMarkdown(t *testing.T) {
 		t.Fatalf("goto fixture: %v", err)
 	}
 
-	mgr := session.New(testConfig(t), slog.Default())
+	mgr := newTestManager(t)
 	mgr.AttachPageForTest(page)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -257,7 +257,7 @@ func TestMCPClientExportSavesMarkdown(t *testing.T) {
 func startMCPClient(t *testing.T, ctx context.Context, mgr *session.Manager) (*mcp.ClientSession, func()) {
 	t.Helper()
 	if mgr == nil {
-		mgr = session.New(testConfig(t), slog.Default())
+		mgr = newTestManager(t)
 	}
 	mgr.SetVersion("test")
 	server := mcp.NewServer(&mcp.Implementation{Name: "perplexity-browser", Version: "test"}, nil)
@@ -278,6 +278,15 @@ func startMCPClient(t *testing.T, ctx context.Context, mgr *session.Manager) (*m
 		_ = ss.Close()
 		_ = mgr.CloseBrowser()
 	}
+}
+
+func newTestManager(t *testing.T) *session.Manager {
+	t.Helper()
+	return session.New(session.Options{
+		Config: testConfig(t),
+		Log:    slog.Default(),
+		Now:    time.Now,
+	})
 }
 
 func testConfig(t *testing.T) config.Config {

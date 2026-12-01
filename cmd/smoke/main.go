@@ -20,8 +20,12 @@ func main() {
 
 func run(args []string) int {
 	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
-	cfg := config.Load()
-	mgr := session.New(cfg, log)
+	cfg, err := config.Load()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "smoke: %v\n", err)
+		return 1
+	}
+	mgr := session.New(session.Options{Config: cfg, Log: log, Now: time.Now})
 	defer func() { _ = mgr.CloseBrowser() }()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
@@ -37,12 +41,16 @@ func run(args []string) int {
 }
 
 func runStatusSmoke(ctx context.Context, mgr *session.Manager) int {
-	s := mgr.Status(ctx, true, "")
-	if err := encodeJSON(s); err != nil {
-		fmt.Fprintf(os.Stderr, "encode: %v\n", err)
+	s, err := mgr.Status(ctx, true, "")
+	if err != nil {
+		s.Status = "error"
+		s.Message = err.Error()
+	}
+	if encErr := encodeJSON(s); encErr != nil {
+		fmt.Fprintf(os.Stderr, "encode: %v\n", encErr)
 		return 1
 	}
-	if s.Status == "error" {
+	if err != nil || s.Status == "error" {
 		return 1
 	}
 	// need_login is a successful smoke (browser opened).
@@ -50,7 +58,13 @@ func runStatusSmoke(ctx context.Context, mgr *session.Manager) int {
 }
 
 func runExportSmoke(ctx context.Context, mgr *session.Manager) int {
-	s := mgr.Status(ctx, true, "")
+	s, err := mgr.Status(ctx, true, "")
+	if err != nil {
+		s.Status = "error"
+		s.Message = err.Error()
+		_ = encodeJSON(s)
+		return 1
+	}
 	if s.Status == "error" {
 		_ = encodeJSON(s)
 		return 1
@@ -86,7 +100,16 @@ func runExportSmoke(ctx context.Context, mgr *session.Manager) int {
 }
 
 func runDumpSmoke(ctx context.Context, mgr *session.Manager) int {
-	s := mgr.Status(ctx, true, "")
+	s, err := mgr.Status(ctx, true, "")
+	if err != nil {
+		s.Status = "error"
+		s.Message = err.Error()
+		if encErr := encodeJSON(s); encErr != nil {
+			fmt.Fprintf(os.Stderr, "encode: %v\n", encErr)
+			return 1
+		}
+		return 1
+	}
 	if s.Status == "error" {
 		if err := encodeJSON(s); err != nil {
 			fmt.Fprintf(os.Stderr, "encode: %v\n", err)

@@ -11,9 +11,10 @@ import (
 
 	"github.com/mxschmitt/playwright-go"
 
-	"github.com/behaviorengineering/perplexity-browser/internal/pagewatch"
+	"github.com/behaviorengineering/perplexity-browser/internal/observability"
 	"github.com/behaviorengineering/perplexity-browser/internal/perplexity"
 	"github.com/behaviorengineering/perplexity-browser/internal/result"
+	"github.com/behaviorengineering/perplexity-browser/internal/session/pagewatch"
 )
 
 func (m *Manager) stampSession(out *result.Base, sessionID string) {
@@ -26,38 +27,38 @@ func (m *Manager) stampSession(out *result.Base, sessionID string) {
 
 // Research starts a new thread, sets mode, submits prompt, waits, extracts answer.
 // Caller must already hold TryBegin / End around this call.
-func (m *Manager) Research(ctx context.Context, prompt, mode, titleHint, sessionID string, timeoutMS int) result.Turn {
+func (m *Manager) Research(ctx context.Context, prompt, mode, titleHint, sessionID string, timeoutMS int) (out result.Turn, err error) {
+	ctx, span := observability.Start(ctx, "session.Research")
+	defer observability.End(span, &err)
+
 	sessionID = m.resolveSessionID(sessionID)
 	m.setActiveSession(sessionID)
 
 	start := time.Now()
-	out := result.Turn{Base: result.Base{Busy: true}}
+	out = result.Turn{Base: result.Base{Busy: true}}
 	m.stampSession(&out.Base, sessionID)
 
 	prompt = strings.TrimSpace(prompt)
 	if prompt == "" {
-		out.Status = result.StatusError
-		out.Message = "prompt is required"
-		out.Busy = false
-		return out
+		return result.Turn{}, newErr("Research", CodeInvalid, "prompt is required", nil)
 	}
 	normalized, err := perplexity.NormalizeMode(mode)
 	if err != nil {
-		out.Status = result.StatusError
-		out.Message = err.Error()
-		out.Busy = false
-		return out
+		return result.Turn{}, newErr("Research", CodeInvalid, "mode", err)
 	}
 	mode = normalized
 	timeoutMS = m.resolveTimeout(mode, timeoutMS)
 
-	page, status := m.preparePage(ctx)
-	if status != nil {
-		status.Mode = mode
-		status.ElapsedMS = time.Since(start).Milliseconds()
-		status.Busy = false
-		m.stampSession(&status.Base, sessionID)
-		return *status
+	page, login, err := m.preparePage(ctx)
+	if err != nil {
+		return result.Turn{}, err
+	}
+	if login != nil {
+		login.Mode = mode
+		login.ElapsedMS = time.Since(start).Milliseconds()
+		login.Busy = false
+		m.stampSession(&login.Base, sessionID)
+		return *login, nil
 	}
 
 	if err := perplexity.EnsureCompose(page); err != nil {
@@ -87,34 +88,29 @@ func (m *Manager) Research(ctx context.Context, prompt, mode, titleHint, session
 
 	waitCtx, stopWait := mergeCancel(ctx, runCtx)
 	defer stopWait()
-	if err := perplexity.WaitComplete(waitCtx, page, m.waitSettings(timeoutMS)); err != nil {
-		return m.finishTurn(out, page, sessionID, threadID, mode, start, err, titleHint, w)
-	}
-	return m.finishTurn(out, page, sessionID, threadID, mode, start, nil, titleHint, w)
+	waitErr := perplexity.WaitComplete(waitCtx, page, m.waitSettings(timeoutMS))
+	return m.finishTurn(ctx, out, page, sessionID, threadID, mode, start, waitErr, titleHint, w)
 }
 
 // Continue sends a follow-up on the active thread and waits for the next answer.
 // Caller must already hold TryBegin / End.
-func (m *Manager) Continue(ctx context.Context, message, threadID, sessionID string, timeoutMS int) result.Turn {
+func (m *Manager) Continue(ctx context.Context, message, threadID, sessionID string, timeoutMS int) (out result.Turn, err error) {
+	ctx, span := observability.Start(ctx, "session.Continue")
+	defer observability.End(span, &err)
+
 	sessionID = m.resolveSessionID(sessionID)
 	start := time.Now()
-	out := result.Turn{Base: result.Base{Busy: true}}
+	out = result.Turn{Base: result.Base{Busy: true}}
 	m.stampSession(&out.Base, sessionID)
 
 	message = strings.TrimSpace(message)
 	if message == "" {
-		out.Status = result.StatusError
-		out.Message = "message is required"
-		out.Busy = false
-		return out
+		return result.Turn{}, newErr("Continue", CodeInvalid, "message is required", nil)
 	}
 
 	st, err := m.activateSession(ctx, sessionID)
 	if err != nil {
-		out.Status = result.StatusError
-		out.Message = err.Error()
-		out.Busy = false
-		return out
+		return result.Turn{}, err
 	}
 
 	m.mu.Lock()
@@ -125,29 +121,17 @@ func (m *Manager) Continue(ctx context.Context, message, threadID, sessionID str
 	m.mu.Unlock()
 
 	if threadID != "" && active != "" && threadID != active {
-		out.Status = result.StatusError
-		out.Message = fmt.Sprintf("thread_id mismatch: session %q has %s, requested %s", sessionID, active, threadID)
-		out.Busy = false
-		return out
+		return result.Turn{}, newErr("Continue", CodeInvalid, fmt.Sprintf("thread_id mismatch: session %q has %s, requested %s", sessionID, active, threadID), nil)
 	}
 	if threadID != "" && st.ThreadID != "" && threadID != st.ThreadID {
-		out.Status = result.StatusError
-		out.Message = fmt.Sprintf("thread_id does not belong to session %q", sessionID)
-		out.Busy = false
-		return out
+		return result.Turn{}, newErr("Continue", CodeInvalid, fmt.Sprintf("thread_id does not belong to session %q", sessionID), nil)
 	}
 
 	if page == nil {
-		out.Status = result.StatusError
-		out.Message = "browser not open; call perplexity_research first"
-		out.Busy = false
-		return out
+		return result.Turn{}, newErr("Continue", CodeFailedPrecondition, "browser not open; call perplexity_research first", nil)
 	}
 	if active == "" {
-		out.Status = result.StatusError
-		out.Message = fmt.Sprintf("no active thread for session %q; call perplexity_research first", sessionID)
-		out.Busy = false
-		return out
+		return result.Turn{}, newErr("Continue", CodeFailedPrecondition, fmt.Sprintf("no active thread for session %q; call perplexity_research first", sessionID), nil)
 	}
 	if mode == "" {
 		mode = perplexity.ModeSearch
@@ -167,33 +151,31 @@ func (m *Manager) Continue(ctx context.Context, message, threadID, sessionID str
 
 	waitCtx, stopWait := mergeCancel(ctx, runCtx)
 	defer stopWait()
-	if err := perplexity.WaitComplete(waitCtx, page, m.waitSettings(timeoutMS)); err != nil {
-		return m.finishTurn(out, page, sessionID, active, mode, start, err, "", w)
-	}
-	return m.finishTurn(out, page, sessionID, active, mode, start, nil, "", w)
+	waitErr := perplexity.WaitComplete(waitCtx, page, m.waitSettings(timeoutMS))
+	return m.finishTurn(ctx, out, page, sessionID, active, mode, start, waitErr, "", w)
 }
 
-func (m *Manager) preparePage(ctx context.Context) (playwright.Page, *result.Turn) {
+func (m *Manager) preparePage(ctx context.Context) (playwright.Page, *result.Turn, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err := m.ensureBrowserLocked(ctx); err != nil {
-		return nil, &result.Turn{Base: result.Base{Status: result.StatusError, Message: err.Error()}}
+		return nil, nil, err
 	}
 	if err := m.gotoHomeLocked(ctx); err != nil {
-		return nil, &result.Turn{Base: result.Base{Status: result.StatusError, Message: err.Error(), URL: m.page.URL()}}
+		return nil, nil, err
 	}
 	loggedIn, err := detectLogin(m.page)
 	if err != nil {
-		return nil, &result.Turn{Base: result.Base{Status: result.StatusError, Message: err.Error(), URL: m.page.URL()}}
+		return nil, nil, newErr("PreparePage", CodeUnavailable, "detect login", err)
 	}
 	if !loggedIn {
 		return nil, &result.Turn{Base: result.Base{
 			Status:  result.StatusNeedLogin,
 			Message: "sign in in the headed browser window, then call wait_for_login or retry",
 			URL:     m.page.URL(),
-		}}
+		}}, nil
 	}
-	return m.page, nil
+	return m.page, nil, nil
 }
 
 func (m *Manager) resolveTimeout(mode string, timeoutMS int) int {
@@ -219,7 +201,7 @@ func (m *Manager) waitSettings(timeoutMS int) perplexity.WaitSettings {
 	}
 }
 
-func (m *Manager) finishTurn(out result.Turn, page playwright.Page, sessionID, threadID, mode string, start time.Time, waitErr error, titleHint string, w *pagewatch.Watch) result.Turn {
+func (m *Manager) finishTurn(ctx context.Context, out result.Turn, page playwright.Page, sessionID, threadID, mode string, start time.Time, waitErr error, titleHint string, w *pagewatch.Watch) (result.Turn, error) {
 	ans, _ := perplexity.ExtractAnswerText(page)
 	ans, trunc := perplexity.Truncate(ans, m.cfg.AnswerMaxChars)
 	out.ThreadID = threadID
@@ -245,23 +227,25 @@ func (m *Manager) finishTurn(out result.Turn, page playwright.Page, sessionID, t
 		return m.mapFlowErr(out, waitErr, mode, start, page, sessionID, w)
 	}
 	out.PageWatch = m.finishWatch(w)
-	m.persistTurn(page, sessionID, threadID, mode, titleHint, waitErr)
-	return out
+	if err := m.persistTurn(ctx, page, sessionID, threadID, mode, titleHint, waitErr); err != nil {
+		return out, err
+	}
+	return out, nil
 }
 
-func (m *Manager) persistTurn(page playwright.Page, sessionID, threadID, mode, titleHint string, waitErr error) {
+func (m *Manager) persistTurn(ctx context.Context, page playwright.Page, sessionID, threadID, mode, titleHint string, waitErr error) error {
 	if page == nil || threadID == "" {
-		return
+		return nil
 	}
 	hint := ""
 	if waitErr == nil {
 		_ = perplexity.ApplyTitleHint(page, titleHint)
 		hint = titleHint
 	}
-	m.saveThreadState(sessionID, threadID, mode, page.URL(), hint)
+	return m.saveThreadState(ctx, sessionID, threadID, mode, page.URL(), hint)
 }
 
-func (m *Manager) mapFlowErr(out result.Turn, err error, mode string, start time.Time, page playwright.Page, sessionID string, w *pagewatch.Watch) result.Turn {
+func (m *Manager) mapFlowErr(out result.Turn, err error, mode string, start time.Time, page playwright.Page, sessionID string, w *pagewatch.Watch) (result.Turn, error) {
 	out.Mode = mode
 	out.ElapsedMS = time.Since(start).Milliseconds()
 	out.Busy = false
@@ -277,11 +261,9 @@ func (m *Manager) mapFlowErr(out result.Turn, err error, mode string, start time
 	if errors.As(err, &ui) {
 		out.Status = result.StatusUIChanged
 		out.Message = ui.Error()
-		return out
+		return out, nil
 	}
-	out.Status = result.StatusError
-	out.Message = err.Error()
-	return out
+	return out, newErr("Turn", CodeUnavailable, "flow", err)
 }
 
 func mergeCancel(parent, run context.Context) (context.Context, context.CancelFunc) {

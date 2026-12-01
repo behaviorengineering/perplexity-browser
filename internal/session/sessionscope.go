@@ -4,6 +4,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"github.com/behaviorengineering/perplexity-browser/internal/config"
 )
 
 const (
@@ -40,18 +42,26 @@ func (m *Manager) resolveSessionID(override string) string {
 	return defaultSessionID
 }
 
-func (m *Manager) sessionsDir() string {
-	if d := strings.TrimSpace(m.cfg.SessionsDir); d != "" {
+func sessionsDirFrom(cfg config.Config) string {
+	if d := strings.TrimSpace(cfg.SessionsDir); d != "" {
 		return d
 	}
-	return filepath.Join(filepath.Dir(m.cfg.UserDataDir), "sessions")
+	return filepath.Join(filepath.Dir(cfg.UserDataDir), "sessions")
+}
+
+func legacyStatePathFrom(cfg config.Config) string {
+	if p := strings.TrimSpace(cfg.StatePath); p != "" {
+		return p
+	}
+	return filepath.Join(filepath.Dir(cfg.UserDataDir), "state.json")
+}
+
+func (m *Manager) sessionsDir() string {
+	return sessionsDirFrom(m.cfg)
 }
 
 func (m *Manager) legacyStatePath() string {
-	if p := strings.TrimSpace(m.cfg.StatePath); p != "" {
-		return p
-	}
-	return filepath.Join(filepath.Dir(m.cfg.UserDataDir), "state.json")
+	return legacyStatePathFrom(m.cfg)
 }
 
 func (m *Manager) setActiveSession(sessionID string) {

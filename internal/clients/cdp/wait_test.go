@@ -1,4 +1,4 @@
-package session
+package cdp
 
 import (
 	"context"
@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-func TestCDPPortFromURL(t *testing.T) {
+func TestPortFromURL(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		in   string
@@ -23,7 +23,7 @@ func TestCDPPortFromURL(t *testing.T) {
 		{"http://127.0.0.1:0", 0, true},
 	}
 	for _, tc := range cases {
-		got, err := cdpPortFromURL(tc.in)
+		got, err := PortFromURL(tc.in)
 		if tc.err {
 			if err == nil {
 				t.Fatalf("%q: expected error", tc.in)
@@ -39,7 +39,7 @@ func TestCDPPortFromURL(t *testing.T) {
 	}
 }
 
-func TestWaitCDPReady(t *testing.T) {
+func TestWaitReady(t *testing.T) {
 	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/json/version" {
@@ -54,12 +54,20 @@ func TestWaitCDPReady(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 
-	if err := waitCDPReady(ctx, srv.URL, 2*time.Second); err != nil {
-		t.Fatalf("waitCDPReady: %v", err)
+	if err := WaitReady(ctx, srv.URL); err != nil {
+		t.Fatalf("WaitReady: %v", err)
 	}
 }
 
-func TestWaitCDPReadyTimeout(t *testing.T) {
+func TestWaitReadyMissingDeadline(t *testing.T) {
+	t.Parallel()
+	err := WaitReady(context.Background(), "http://127.0.0.1:9")
+	if CodeOf(err) != CodeFailedPrecondition {
+		t.Fatalf("code %q err=%v", CodeOf(err), err)
+	}
+}
+
+func TestWaitReadyTimeout(t *testing.T) {
 	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "nope", http.StatusServiceUnavailable)
@@ -69,7 +77,7 @@ func TestWaitCDPReadyTimeout(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 
-	err := waitCDPReady(ctx, srv.URL, 500*time.Millisecond)
+	err := WaitReady(ctx, srv.URL)
 	if err == nil {
 		t.Fatal("expected timeout error")
 	}

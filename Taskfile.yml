@@ -28,22 +28,28 @@ tasks:
     desc: Run golangci-lint
     summary: |
       Runs go tool golangci-lint on ./cmd/... ./internal/....
-      Pass flags after -- when the recipe uses {{.CLI_ARGS}}.
+      Extra flags after -- go to golangci-lint via {{.CLI_ARGS}}.
     cmds:
-      - go tool golangci-lint run --timeout 5m ./cmd/... ./internal/...
+      - go tool golangci-lint run --timeout 5m ./cmd/... ./internal/... {{.CLI_ARGS}}
 
   vet:
     desc: Run go vet
+    summary: |
+      Runs go vet ./...
     cmds:
       - go vet ./...
 
   test:
     desc: Run unit tests
+    summary: |
+      Runs go test ./...
     cmds:
       - go test ./...
 
   build:
     desc: Build perplexity-browser-mcp
+    summary: |
+      Writes {{.BIN}} from ./cmd/perplexity-browser-mcp.
     cmds:
       - go build -o {{.BIN}} ./cmd/perplexity-browser-mcp
 

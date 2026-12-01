@@ -101,6 +101,26 @@ func TestInitRefusesOverwrite(t *testing.T) {
 	}
 }
 
+func TestInitDryRunDoesNotWrite(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	res, err := Init(Options{RepoRoot: root, DryRun: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.DryRun {
+		t.Fatal("DryRun false")
+	}
+	if len(res.Files) != 2 {
+		t.Fatalf("files: %v", res.Files)
+	}
+	for _, p := range res.Files {
+		if _, err := os.Stat(p); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("dry-run wrote %s: %v", p, err)
+		}
+	}
+}
+
 func TestInitForceOverwrite(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()

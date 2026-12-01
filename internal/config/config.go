@@ -2,11 +2,14 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 )
+
+var userHomeDir = os.UserHomeDir
 
 // Config holds runtime paths and timeouts.
 type Config struct {
@@ -33,9 +36,23 @@ type Config struct {
 	LogPrompts       bool
 }
 
+func envUnset(key string) bool {
+	return strings.TrimSpace(os.Getenv(key)) == ""
+}
+
+func needsHomeDir() bool {
+	return envUnset("PERPLEXITY_BROWSER_USER_DATA_DIR") ||
+		envUnset("PERPLEXITY_BROWSER_EXPORT_DIR") ||
+		envUnset("PERPLEXITY_BROWSER_SESSIONS_DIR") ||
+		envUnset("PERPLEXITY_BROWSER_STATE_PATH")
+}
+
 // Load reads environment variables with defaults from the technical appendix.
-func Load() Config {
-	home, _ := os.UserHomeDir()
+func Load() (Config, error) {
+	home, err := userHomeDir()
+	if err != nil && needsHomeDir() {
+		return Config{}, fmt.Errorf("config: user home directory: %w", err)
+	}
 	root := filepath.Join(home, ".perplexity-browser-mcp")
 
 	return Config{
@@ -58,7 +75,7 @@ func Load() Config {
 		CDPAutoLaunch:    envBool("PERPLEXITY_BROWSER_CDP_AUTO_LAUNCH", true),
 		ChromeApp:        envOr("PERPLEXITY_BROWSER_CHROME_APP", defaultChromeApp()),
 		LogPrompts:       envBool("PERPLEXITY_BROWSER_LOG_PROMPTS", false),
-	}
+	}, nil
 }
 
 func envOr(key, fallback string) string {

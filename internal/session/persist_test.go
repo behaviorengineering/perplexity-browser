@@ -1,11 +1,18 @@
 package session
 
 import (
+	"context"
+	"encoding/json"
+	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/behaviorengineering/perplexity-browser/internal/config"
 )
+
+func testCtx() context.Context {
+	return context.Background()
+}
 
 func TestSaveAndLoadThreadStatePerSession(t *testing.T) {
 	t.Parallel()
@@ -15,18 +22,82 @@ func TestSaveAndLoadThreadStatePerSession(t *testing.T) {
 		SessionsDir: filepath.Join(dir, "sessions"),
 		SessionID:   "default",
 	}
-	m := New(cfg, nil)
-	m.saveThreadState("cr-case", "thr_a", "deep", "https://www.perplexity.ai/search/a", "pack A")
-	m.saveThreadState("other", "thr_b", "search", "https://www.perplexity.ai/search/b", "pack B")
+	m := testManager(cfg)
+	if err := m.saveThreadState(testCtx(), "cr-case", "thr_a", "deep", "https://www.perplexity.ai/search/a", "pack A"); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.saveThreadState(testCtx(), "other", "thr_b", "search", "https://www.perplexity.ai/search/b", "pack B"); err != nil {
+		t.Fatal(err)
+	}
 
-	a, ok := m.loadThreadState("cr-case")
-	if !ok || a.ThreadID != "thr_a" || a.URL == "" {
-		t.Fatalf("cr-case state %+v ok=%v", a, ok)
+	a, ok, err := m.loadThreadState(testCtx(), "cr-case")
+	if err != nil || !ok || a.ThreadID != "thr_a" || a.URL == "" {
+		t.Fatalf("cr-case state %+v ok=%v err=%v", a, ok, err)
 	}
-	b, ok := m.loadThreadState("other")
-	if !ok || b.ThreadID != "thr_b" {
-		t.Fatalf("other state %+v ok=%v", b, ok)
+	if !a.UpdatedAt.Equal(testNow()()) {
+		t.Fatalf("UpdatedAt %v", a.UpdatedAt)
 	}
+	b, ok, err := m.loadThreadState(testCtx(), "other")
+	if err != nil || !ok || b.ThreadID != "thr_b" {
+		t.Fatalf("other state %+v ok=%v err=%v", b, ok, err)
+	}
+}
+
+func TestSaveThreadStateReturnsErrorOnBadDir(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	blocker := filepath.Join(dir, "sessions")
+	if err := os.WriteFile(blocker, []byte("not a dir"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Config{
+		UserDataDir: filepath.Join(dir, "profile"),
+		SessionsDir: blocker,
+		SessionID:   "default",
+	}
+	m := testManager(cfg)
+	err := m.saveThreadState(testCtx(), "cr-case", "thr_a", "deep", "https://www.perplexity.ai/search/a", "")
+	if err == nil {
+		t.Fatal("expected save error")
+	}
+	if CodeOf(err) != CodeUnavailable {
+		t.Fatalf("code %q", CodeOf(err))
+	}
+}
+
+func TestLoadThreadStateUnmarshalError(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	sessions := filepath.Join(dir, "sessions")
+	if err := os.MkdirAll(sessions, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(sessions, "cr-case.json")
+	if err := os.WriteFile(path, []byte("{not json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m := testManager(config.Config{
+		UserDataDir: filepath.Join(dir, "profile"),
+		SessionsDir: sessions,
+		SessionID:   "default",
+	})
+	_, _, err := m.loadThreadState(testCtx(), "cr-case")
+	if err == nil {
+		t.Fatal("expected unmarshal error")
+	}
+	if CodeOf(err) != CodeUnavailable {
+		t.Fatalf("code %q", CodeOf(err))
+	}
+}
+
+func TestNewStorePanicsWithoutClock(t *testing.T) {
+	t.Parallel()
+	defer func() {
+		if recover() == nil {
+			t.Fatal("expected panic")
+		}
+	}()
+	NewStore(t.TempDir(), "", nil, testLogger())
 }
 
 func TestEnsureThreadFromStateHydratesMemory(t *testing.T) {
@@ -37,11 +108,16 @@ func TestEnsureThreadFromStateHydratesMemory(t *testing.T) {
 		SessionsDir: filepath.Join(dir, "sessions"),
 		SessionID:   "cr-case",
 	}
-	m1 := New(cfg, nil)
-	m1.saveThreadState("cr-case", "thr_hydrate", "search", "https://www.perplexity.ai/search/hydrate", "")
+	m1 := testManager(cfg)
+	if err := m1.saveThreadState(testCtx(), "cr-case", "thr_hydrate", "search", "https://www.perplexity.ai/search/hydrate", ""); err != nil {
+		t.Fatal(err)
+	}
 
-	m2 := New(cfg, nil)
-	st := m2.ensureThreadFromState("cr-case")
+	m2 := testManager(cfg)
+	st, err := m2.ensureThreadFromState(testCtx(), "cr-case")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if st.ThreadID != "thr_hydrate" || m2.threadID != "thr_hydrate" {
 		t.Fatalf("got %+v threadID=%q", st, m2.threadID)
 	}
@@ -80,5 +156,29 @@ func TestSanitizeSessionID(t *testing.T) {
 	}
 	if sanitizeSessionID("bad id!") != "bad_id" {
 		t.Fatalf("got %q", sanitizeSessionID("bad id!"))
+	}
+}
+
+func TestSavedJSONUsesInjectedClock(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	sessions := filepath.Join(dir, "sessions")
+	m := testManager(config.Config{
+		UserDataDir: filepath.Join(dir, "profile"),
+		SessionsDir: sessions,
+	})
+	if err := m.saveThreadState(testCtx(), "s", "thr_x", "search", "https://www.perplexity.ai/search/x", ""); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(sessions, "s.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var st threadState
+	if err := json.Unmarshal(raw, &st); err != nil {
+		t.Fatal(err)
+	}
+	if !st.UpdatedAt.Equal(testNow()()) {
+		t.Fatalf("UpdatedAt %v", st.UpdatedAt)
 	}
 }

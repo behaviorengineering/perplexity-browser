@@ -7,6 +7,9 @@ import (
 	"os"
 	"strings"
 
+	"github.com/mxschmitt/playwright-go"
+
+	"github.com/behaviorengineering/perplexity-browser/internal/observability"
 	"github.com/behaviorengineering/perplexity-browser/internal/perplexity"
 	"github.com/behaviorengineering/perplexity-browser/internal/result"
 )
@@ -17,40 +20,54 @@ const exportManualHint = "UI export failed: in the headed browser use ⋯ → Ex
 
 // Export writes the current thread via Perplexity UI export (⋯ menu / Deep Research download),
 // falling back to page scrape when the download UI path fails.
-func (m *Manager) Export(ctx context.Context, threadID, format, saveDir, sessionID string) result.Export {
+func (m *Manager) Export(ctx context.Context, threadID, format, saveDir, sessionID string) (out result.Export, err error) {
+	ctx, span := observability.Start(ctx, "session.Export")
+	defer observability.End(span, &err)
+
 	sessionID = m.resolveSessionID(sessionID)
-	out := result.Export{
+	out = result.Export{
 		Base:   result.Base{Busy: true},
 		Format: "markdown",
 	}
 	m.stampSession(&out.Base, sessionID)
 
-	if format != "" && !strings.EqualFold(format, "markdown") && !strings.EqualFold(format, "text") {
-		out.Status = result.StatusError
-		out.Message = "format must be markdown or text"
-		out.Busy = false
-		return out
+	norm, err := normalizeExportFormat(format)
+	if err != nil {
+		return result.Export{}, err
+	}
+	out.Format = norm
+
+	page, threadID, saveDir, err := m.readyExportPage(ctx, threadID, saveDir, sessionID)
+	if err != nil {
+		return result.Export{}, err
+	}
+	out.ThreadID = threadID
+	out.URL = page.URL()
+
+	path, uiErr := perplexity.TryUIExportMarkdown(page, saveDir, threadID)
+	if uiErr == nil && path != "" {
+		return m.finishExportOK(out, path, "ui_export"), nil
+	}
+	return m.exportViaScrape(out, page, threadID, saveDir, uiErr)
+}
+
+func normalizeExportFormat(format string) (string, error) {
+	if format == "" || strings.EqualFold(format, "markdown") {
+		return "markdown", nil
 	}
 	if strings.EqualFold(format, "text") {
-		out.Format = "text"
+		return "text", nil
 	}
+	return "", newErr("Export", CodeInvalid, "format must be markdown or text", nil)
+}
 
-	st, _ := m.loadThreadState(sessionID)
-	m.mu.Lock()
-	cur := ""
-	if m.page != nil {
-		cur = m.page.URL()
+func (m *Manager) readyExportPage(ctx context.Context, threadID, saveDir, sessionID string) (playwright.Page, string, string, error) {
+	st, _, err := m.loadThreadState(ctx, sessionID)
+	if err != nil {
+		return nil, "", "", err
 	}
-	m.mu.Unlock()
-	if shouldOpenSavedThread(cur, st.URL) {
-		if _, err := m.activateSession(ctx, sessionID); err != nil {
-			out.Status = result.StatusError
-			out.Message = err.Error()
-			out.Busy = false
-			return out
-		}
-	} else {
-		m.ensureThreadFromState(sessionID)
+	if err := m.openExportThread(ctx, sessionID, st.URL); err != nil {
+		return nil, "", "", err
 	}
 
 	m.mu.Lock()
@@ -58,20 +75,11 @@ func (m *Manager) Export(ctx context.Context, threadID, format, saveDir, session
 	active := m.threadID
 	exportDir := m.cfg.ExportDir
 	m.mu.Unlock()
-
 	if page == nil {
-		out.Status = result.StatusError
-		out.Message = "browser not open; run research first or attach CDP Chrome"
-		out.Busy = false
-		return out
+		return nil, "", "", newErr("Export", CodeFailedPrecondition, "browser not open; run research first or attach CDP Chrome", nil)
 	}
 	if threadID != "" && active != "" && threadID != active {
-		out.Status = result.StatusError
-		out.Message = fmt.Sprintf("thread_id mismatch: session %q has %s, requested %s", sessionID, active, threadID)
-		out.ThreadID = active
-		out.URL = page.URL()
-		out.Busy = false
-		return out
+		return nil, "", "", newErr("Export", CodeInvalid, fmt.Sprintf("thread_id mismatch: session %q has %s, requested %s", sessionID, active, threadID), nil)
 	}
 	if threadID == "" {
 		threadID = active
@@ -79,39 +87,56 @@ func (m *Manager) Export(ctx context.Context, threadID, format, saveDir, session
 	if saveDir == "" {
 		saveDir = exportDir
 	}
+	return page, threadID, saveDir, nil
+}
 
-	out.ThreadID = threadID
-	out.URL = page.URL()
-
-	path, uiErr := perplexity.TryUIExportMarkdown(page, saveDir, threadID)
-	if uiErr == nil && path != "" {
-		return m.finishExportOK(out, path, "ui_export")
+func (m *Manager) openExportThread(ctx context.Context, sessionID, savedURL string) error {
+	m.mu.Lock()
+	cur := ""
+	if m.page != nil {
+		cur = m.page.URL()
 	}
+	m.mu.Unlock()
+	if shouldOpenSavedThread(cur, savedURL) {
+		_, err := m.activateSession(ctx, sessionID)
+		return err
+	}
+	_, err := m.ensureThreadFromState(ctx, sessionID)
+	return err
+}
 
-	// Scrape fallback: captures the visible thread answer (often a Deep Research summary).
-	// Full report bytes still prefer the UI download path above.
+func (m *Manager) exportViaScrape(out result.Export, page playwright.Page, threadID, saveDir string, uiErr error) (result.Export, error) {
 	conv, scrapeErr := perplexity.ScrapeConversation(page, threadID)
-	if scrapeErr == nil {
-		md := perplexity.FormatMarkdown(conv)
-		path, writeErr := perplexity.WriteExportFile(saveDir, threadID, md)
-		if writeErr == nil && path != "" {
-			out = m.finishExportOK(out, path, "scrape")
-			if uiErr != nil {
-				out.Message = "ok via scrape fallback (UI download failed: " + uiErr.Error() + ")"
-			} else {
-				out.Message = "ok via scrape fallback (UI download did not produce a file)"
-			}
-			return out
+	if scrapeErr != nil {
+		if uiErr != nil {
+			uiErr = fmt.Errorf("scrape: %w", errors.Join(uiErr, scrapeErr))
+		} else {
+			uiErr = scrapeErr
 		}
-		if writeErr != nil {
-			uiErr = fmt.Errorf("scrape write: %w", errors.Join(uiErr, writeErr))
-		}
-	} else if uiErr != nil {
-		uiErr = fmt.Errorf("scrape: %w", errors.Join(uiErr, scrapeErr))
-	} else {
-		uiErr = scrapeErr
+		return m.exportManual(out, uiErr), nil
 	}
+	return m.writeScrapeExport(out, conv, threadID, saveDir, uiErr)
+}
 
+func (m *Manager) writeScrapeExport(out result.Export, conv perplexity.Conversation, threadID, saveDir string, uiErr error) (result.Export, error) {
+	md := perplexity.FormatMarkdown(conv)
+	path, writeErr := perplexity.WriteExportFile(saveDir, threadID, md)
+	if writeErr == nil && path != "" {
+		out = m.finishExportOK(out, path, "scrape")
+		if uiErr != nil {
+			out.Message = "ok via scrape fallback (UI download failed: " + uiErr.Error() + ")"
+		} else {
+			out.Message = "ok via scrape fallback (UI download did not produce a file)"
+		}
+		return out, nil
+	}
+	if writeErr != nil {
+		uiErr = fmt.Errorf("scrape write: %w", errors.Join(uiErr, writeErr))
+	}
+	return m.exportManual(out, uiErr), nil
+}
+
+func (m *Manager) exportManual(out result.Export, uiErr error) result.Export {
 	m.recordExport("", "", result.StatusExportManual)
 	out.Status = result.StatusExportManual
 	out.Message = exportManualHint
