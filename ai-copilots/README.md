@@ -5,4 +5,5 @@
 **Minimal prompt (fallback):** Wire perplexity-browser ai-copilots using BOOTSTRAP.md
 
 - [skills/perplexity-browser-ops/SKILL.md](skills/perplexity-browser-ops/SKILL.md)
+- [skills/perplexity-browser-test/SKILL.md](skills/perplexity-browser-test/SKILL.md)
 - [skills/perplexity-browser-research/SKILL.md](skills/perplexity-browser-research/SKILL.md)

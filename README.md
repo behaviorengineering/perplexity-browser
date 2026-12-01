@@ -148,7 +148,7 @@ Use the plugin or [ai-copilots/BOOTSTRAP.md](ai-copilots/BOOTSTRAP.md) for skill
 ## Known UI quirks
 
 - **Page watch (observe-only):** After a successful `SubmitPrompt`, research/continue responses include `page_watch` (navigation, reload, script navigation, page errors). The MCP home reload in `GotoHome` runs **before** submit, so it is not recorded. Rebuild and restart the MCP server to pick up changes. Read `reset_detected` when the answer text looks like the compose chrome (`What do you want to know?`) instead of a thread.
-- After `Goto` home, the server **reloads once** before compose. That clears first-paint **new collection / project** modals that otherwise cover `#ask-input`.
+- Search reuses an already-open Perplexity **home compose** (no Goto, no reload). A thread URL hops to home without reload. Cold land from blank or off-site still **reloads once** to clear first-paint collection/project modals over `#ask-input`.
 - Automation **does not** click bare **New** (that control opens Collections/Projects). It uses **New Thread** only when needed, and dismisses Cancel/Escape overlays before typing.
 - Completion wait no longer treats bare **Cancel**, page-wide “searching/thinking” text inside the finished answer, or `main` length churn (related/sources) as “still generating.”
 - Rebuild (`make build`) updates `bin/perplexity-browser-mcp`. **Restart the MCP server in Cursor** so the running process picks up the new binary.

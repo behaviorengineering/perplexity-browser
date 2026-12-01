@@ -109,6 +109,75 @@ func TestModalityUseButtonPattern(t *testing.T) {
 	}
 }
 
+func TestPlanHomeNavigation(t *testing.T) {
+	const warm = "https://www.google.com"
+	const base = "https://www.perplexity.ai"
+	idle := perplexity.HomeNav{}
+	gotoOnly := perplexity.HomeNav{Goto: true}
+	cold := perplexity.HomeNav{Warmup: true, Goto: true, Reload: true}
+	fromWarm := perplexity.HomeNav{Goto: true, Reload: true}
+	cases := []struct {
+		name string
+		cur  string
+		want perplexity.HomeNav
+	}{
+		{name: "home compose stays put", cur: "https://www.perplexity.ai/", want: idle},
+		{name: "home without slash", cur: "https://www.perplexity.ai", want: idle},
+		{name: "home with query stays put", cur: "https://www.perplexity.ai/?login-source=signupButton", want: idle},
+		{name: "login wall left alone", cur: "https://www.perplexity.ai/login", want: idle},
+		{name: "thread hops home without reload", cur: "https://www.perplexity.ai/search/abc", want: gotoOnly},
+		{name: "blank is cold", cur: "about:blank", want: cold},
+		{name: "chrome newtab is cold", cur: "chrome://newtab/", want: cold},
+		{name: "warmup host skips extra hop", cur: "https://www.google.com/", want: fromWarm},
+		{name: "other site is cold", cur: "https://example.com/", want: cold},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := perplexity.PlanHomeNavigation(tc.cur, warm, base)
+			if got != tc.want {
+				t.Fatalf("cur=%q: got %+v want %+v", tc.cur, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestAuthPath(t *testing.T) {
+	cases := []struct {
+		url  string
+		want bool
+	}{
+		{"https://www.perplexity.ai/", false},
+		{"https://www.perplexity.ai/?login-source=signupButton", false},
+		{"https://www.perplexity.ai/login", true},
+		{"https://www.perplexity.ai/signin", true},
+		{"https://www.perplexity.ai/auth/callback", true},
+	}
+	for _, tc := range cases {
+		if got := perplexity.AuthPath(tc.url); got != tc.want {
+			t.Fatalf("%q: got %v want %v", tc.url, got, tc.want)
+		}
+	}
+}
+
+func TestOnHome(t *testing.T) {
+	cases := []struct {
+		url  string
+		want bool
+	}{
+		{"https://www.perplexity.ai/", true},
+		{"https://www.perplexity.ai", true},
+		{"https://www.perplexity.ai/?q=1", true},
+		{"https://www.perplexity.ai/search/abc", false},
+		{"https://www.perplexity.ai/login", false},
+		{"about:blank", false},
+	}
+	for _, tc := range cases {
+		if got := perplexity.OnHome(tc.url); got != tc.want {
+			t.Fatalf("%q: got %v want %v", tc.url, got, tc.want)
+		}
+	}
+}
+
 func TestShouldWarmup(t *testing.T) {
 	const warm = "https://www.google.com"
 	const base = "https://www.perplexity.ai"

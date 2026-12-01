@@ -52,6 +52,14 @@ func New(cfg config.Config, log *slog.Logger) *Manager {
 // Config returns a copy of runtime config.
 func (m *Manager) Config() config.Config { return m.cfg }
 
+// AttachPageForTest sets the active page without launching a browser.
+// Tests use this to drive export against a local fixture.
+func (m *Manager) AttachPageForTest(page playwright.Page) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.page = page
+}
+
 // TryBegin marks the session busy for a mutating tool. Caller must End.
 func (m *Manager) TryBegin() bool {
 	m.mu.Lock()
@@ -509,57 +517,41 @@ func (m *Manager) runContext() context.Context {
 	return m.runCtx
 }
 
+// loginSignals are URL and UI facts for inferLoggedIn.
+type loginSignals struct {
+	URL          string
+	BotWall      bool
+	ComposeCount int
+}
+
+// inferLoggedIn treats a visible compose box as signed in. Auth paths and bot
+// walls stay logged out. A Sign in string on a compose page does not win.
+func inferLoggedIn(s loginSignals) bool {
+	if s.BotWall {
+		return false
+	}
+	if perplexity.AuthPath(s.URL) {
+		return false
+	}
+	return s.ComposeCount > 0
+}
+
 // detectLogin uses fail-closed heuristics from the technical appendix.
 func detectLogin(page playwright.Page) (bool, error) {
 	if page == nil {
 		return false, fmt.Errorf("no page")
 	}
-	if botWall(page) {
-		return false, nil
+	sig := loginSignals{
+		URL:     page.URL(),
+		BotWall: botWall(page),
 	}
-	url := strings.ToLower(page.URL())
-	// Path-based auth walls only. Query flags like login-source=signupButton appear
-	// after a successful redirect while already logged in.
-	path := url
-	if i := strings.Index(path, "?"); i >= 0 {
-		path = path[:i]
-	}
-	if i := strings.Index(path, "#"); i >= 0 {
-		path = path[:i]
-	}
-	if strings.Contains(path, "/login") || strings.Contains(path, "/signin") || strings.Contains(path, "/auth/") {
-		return false, nil
-	}
-
-	loginHints := []string{
-		"Sign in",
-		"Log in",
-		"Continue with Google",
-		"Continue with Apple",
-	}
-	for _, text := range loginHints {
-		loc := page.GetByText(text, playwright.PageGetByTextOptions{Exact: playwright.Bool(false)})
-		count, err := loc.Count()
-		if err != nil {
-			continue
-		}
-		if count > 0 {
-			vis, _ := loc.First().IsVisible()
-			if vis {
-				return false, nil
-			}
-		}
-	}
-
 	compose := page.Locator(`div[contenteditable="true"], textarea, [role="textbox"]`)
 	n, err := compose.Count()
 	if err != nil {
 		return false, err
 	}
-	if n == 0 {
-		return false, nil
-	}
-	return true, nil
+	sig.ComposeCount = n
+	return inferLoggedIn(sig), nil
 }
 
 func botWall(page playwright.Page) bool {

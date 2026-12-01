@@ -2,18 +2,10 @@ package session
 
 import (
 	"fmt"
-	"strings"
 	"testing"
-)
 
-func TestLoginHintStrings(t *testing.T) {
-	hints := []string{"Sign in", "Log in", "Continue with Google"}
-	for _, h := range hints {
-		if strings.TrimSpace(h) == "" {
-			t.Fatal("empty hint")
-		}
-	}
-}
+	"github.com/behaviorengineering/perplexity-browser/internal/perplexity"
+)
 
 func TestIsTargetClosed(t *testing.T) {
 	if !isTargetClosed(fmt.Errorf("playwright: target closed: Target page, context or browser has been closed")) {
@@ -24,6 +16,43 @@ func TestIsTargetClosed(t *testing.T) {
 	}
 	if isTargetClosed(nil) {
 		t.Fatal("nil")
+	}
+}
+
+func TestInferLoggedIn(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		sig  loginSignals
+		want bool
+	}{
+		{
+			name: "compose on home is signed in",
+			sig:  loginSignals{URL: "https://www.perplexity.ai/", ComposeCount: 1},
+			want: true,
+		},
+		{
+			name: "login path stays logged out",
+			sig:  loginSignals{URL: "https://www.perplexity.ai/login", ComposeCount: 1},
+			want: false,
+		},
+		{
+			name: "bot wall stays logged out",
+			sig:  loginSignals{URL: "https://www.perplexity.ai/", BotWall: true, ComposeCount: 1},
+			want: false,
+		},
+		{
+			name: "empty home fail closed",
+			sig:  loginSignals{URL: "https://www.perplexity.ai/"},
+			want: false,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := inferLoggedIn(tc.sig); got != tc.want {
+				t.Fatalf("got %v want %v", got, tc.want)
+			}
+		})
 	}
 }
 
@@ -39,11 +68,7 @@ func TestAuthPathDetection(t *testing.T) {
 		{"https://www.perplexity.ai/auth/callback", true},
 	}
 	for _, tc := range cases {
-		path := strings.ToLower(tc.url)
-		if i := strings.Index(path, "?"); i >= 0 {
-			path = path[:i]
-		}
-		got := strings.Contains(path, "/login") || strings.Contains(path, "/signin") || strings.Contains(path, "/auth/")
+		got := perplexity.AuthPath(tc.url)
 		if got != tc.auth {
 			t.Fatalf("%s: got auth=%v want %v", tc.url, got, tc.auth)
 		}

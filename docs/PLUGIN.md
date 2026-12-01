@@ -1,6 +1,6 @@
 # Cursor and Claude plugins
 
-Fleet install for **perplexity-browser-research**, **perplexity-browser-ops**, and the **perplexity-browser** MCP server (stdio via `scripts/mcp-serve.sh`, which always runs `perplexity-browser-mcp serve`).
+Fleet install for **perplexity-browser-research**, **perplexity-browser-ops**, **perplexity-browser-test**, and the **perplexity-browser** MCP server (stdio via `scripts/mcp-serve.sh`, which always runs `perplexity-browser-mcp serve`).
 
 Manifests: `.cursor-plugin/` (Cursor), `.claude-plugin/` (Claude Code). MCP: `mcp.json` (Cursor), `.mcp.json` (Claude).
 
@@ -33,7 +33,7 @@ Workflow:
 
 1. Dashboard or Claude: import marketplace from `https://github.com/behaviorengineering/perplexity-browser`
 2. Install plugin `perplexity-browser`
-3. From the installed plugin directory (or after clone): `make build` or `make install` so `bin/perplexity-browser-mcp` exists for the wrapper
+3. From the installed plugin directory (or after clone): `make build` or `make install` so `bin/perplexity-browser-mcp` exists for the wrapper. Do not `cp` a binary from another clone onto that path (macOS may SIGKILL it; MCP error -32000). Skill `perplexity-browser-ops` owns `go build -o` a new name, then `mv`.
 
 ## Dual-run warning (user-level MCP)
 

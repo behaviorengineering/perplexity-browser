@@ -35,11 +35,22 @@ func (m *Manager) Export(ctx context.Context, threadID, format, saveDir, session
 		out.Format = "text"
 	}
 
-	if _, err := m.activateSession(ctx, sessionID); err != nil {
-		out.Status = result.StatusError
-		out.Message = err.Error()
-		out.Busy = false
-		return out
+	st, _ := m.loadThreadState(sessionID)
+	m.mu.Lock()
+	cur := ""
+	if m.page != nil {
+		cur = m.page.URL()
+	}
+	m.mu.Unlock()
+	if shouldOpenSavedThread(cur, st.URL) {
+		if _, err := m.activateSession(ctx, sessionID); err != nil {
+			out.Status = result.StatusError
+			out.Message = err.Error()
+			out.Busy = false
+			return out
+		}
+	} else {
+		m.ensureThreadFromState(sessionID)
 	}
 
 	m.mu.Lock()

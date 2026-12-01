@@ -47,6 +47,32 @@ func TestEnsureThreadFromStateHydratesMemory(t *testing.T) {
 	}
 }
 
+func TestShouldOpenSavedThread(t *testing.T) {
+	t.Parallel()
+	const visible = "https://www.perplexity.ai/session/a2a378a8-a8a4-4141-b09e-b7b0e323fd42"
+	const saved = "https://www.perplexity.ai/search/november-invoice"
+	cases := []struct {
+		name    string
+		current string
+		saved   string
+		want    bool
+	}{
+		{name: "visible thread wins over stale saved", current: visible, saved: saved, want: false},
+		{name: "search thread wins over other search", current: "https://www.perplexity.ai/search/live", saved: saved, want: false},
+		{name: "home opens saved thread", current: "https://www.perplexity.ai/", saved: saved, want: true},
+		{name: "blank opens saved thread", current: "", saved: saved, want: true},
+		{name: "same url stays", current: saved, saved: saved, want: false},
+		{name: "empty saved never navigates", current: visible, saved: "", want: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := shouldOpenSavedThread(tc.current, tc.saved); got != tc.want {
+				t.Fatalf("got %v want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestSanitizeSessionID(t *testing.T) {
 	t.Parallel()
 	if sanitizeSessionID("cr-case-intake") != "cr-case-intake" {
