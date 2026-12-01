@@ -12,19 +12,45 @@ import (
 
 	"github.com/mxschmitt/playwright-go"
 
+	"github.com/behaviorengineering/perplexity-browser/internal/clients/cdp"
 	"github.com/behaviorengineering/perplexity-browser/internal/config"
+	"github.com/behaviorengineering/perplexity-browser/internal/observability"
 	"github.com/behaviorengineering/perplexity-browser/internal/perplexity"
 	"github.com/behaviorengineering/perplexity-browser/internal/result"
 )
 
-// Manager is the single browser + thread owner for one MCP process.
+// PlaywrightStart starts the Playwright driver.
+type PlaywrightStart func() (*playwright.Playwright, error)
+
+// ChromeLaunch starts Chrome for CDP auto-launch.
+type ChromeLaunch func(ctx context.Context, cfg cdp.LaunchConfig) error
+
+// CDPWait polls until CDP /json/version is ready.
+type CDPWait func(ctx context.Context, cdpURL string) error
+
+// Options constructs a Manager. Log and Now are required.
+type Options struct {
+	Config          config.Config
+	Log             *slog.Logger
+	Now             func() time.Time
+	StartPlaywright PlaywrightStart
+	LaunchChrome    ChromeLaunch
+	WaitCDP         CDPWait
+}
+
+// Manager is the headed-page owner for one MCP process.
 type Manager struct {
-	cfg    config.Config
-	log    *slog.Logger
-	mu     sync.Mutex
-	busy   bool
-	runCtx context.Context
-	cancel context.CancelFunc
+	cfg          config.Config
+	log          *slog.Logger
+	now          func() time.Time
+	startPW      PlaywrightStart
+	launchChrome ChromeLaunch
+	waitCDP      CDPWait
+	store        *Store
+	mu           sync.Mutex
+	busy         bool
+	runCtx       context.Context
+	cancel       context.CancelFunc
 
 	pw         *playwright.Playwright
 	cdpBrowser playwright.Browser // set when connected over CDP
@@ -46,11 +72,40 @@ type Manager struct {
 }
 
 // New creates a Manager (browser not started until EnsureBrowser).
-func New(cfg config.Config, log *slog.Logger) *Manager {
-	if log == nil {
-		log = slog.Default()
+func New(opts Options) *Manager {
+	if opts.Log == nil {
+		panic("session: log is required")
 	}
-	return &Manager{cfg: cfg, log: log, defaultSessionID: sanitizeSessionID(cfg.SessionID)}
+	if opts.Now == nil {
+		panic("session: Now clock is required")
+	}
+	startPW := opts.StartPlaywright
+	if startPW == nil {
+		startPW = func() (*playwright.Playwright, error) {
+			return playwright.Run()
+		}
+	}
+	launchChrome := opts.LaunchChrome
+	if launchChrome == nil {
+		launchChrome = func(ctx context.Context, cfg cdp.LaunchConfig) error {
+			return cdp.LaunchChrome(ctx, cfg, opts.Log)
+		}
+	}
+	waitCDP := opts.WaitCDP
+	if waitCDP == nil {
+		waitCDP = cdp.WaitReady
+	}
+	cfg := opts.Config
+	return &Manager{
+		cfg:              cfg,
+		log:              opts.Log,
+		now:              opts.Now,
+		startPW:          startPW,
+		launchChrome:     launchChrome,
+		waitCDP:          waitCDP,
+		store:            NewStore(sessionsDirFrom(cfg), legacyStatePathFrom(cfg), opts.Now, opts.Log),
+		defaultSessionID: sanitizeSessionID(cfg.SessionID),
+	}
 }
 
 // Config returns a copy of runtime config.
@@ -118,8 +173,12 @@ func (m *Manager) EnsureBrowser(ctx context.Context) error {
 	return m.ensureBrowserLocked(ctx)
 }
 
-func (m *Manager) ensureBrowserLocked(ctx context.Context) error {
-	_ = ctx
+func (m *Manager) ensureBrowserLocked(ctx context.Context) (err error) {
+	if ctx == nil {
+		return newErr("EnsureBrowser", CodeInvalid, "context is required", nil)
+	}
+	ctx, span := observability.Start(ctx, "session.EnsureBrowser")
+	defer observability.End(span, &err)
 	if m.page != nil {
 		if alive := m.pageAliveLocked(); alive {
 			return nil
@@ -128,19 +187,19 @@ func (m *Manager) ensureBrowserLocked(ctx context.Context) error {
 		m.dropContextLocked()
 	}
 	if err := os.MkdirAll(m.cfg.ExportDir, 0o700); err != nil {
-		return fmt.Errorf("create export dir: %w", err)
+		return newErr("EnsureBrowser", CodeUnavailable, "create export dir", err)
 	}
 
 	if m.pw == nil {
-		pw, err := playwright.Run()
+		pw, err := m.startPW()
 		if err != nil {
-			return fmt.Errorf("playwright run: %w", err)
+			return newErr("EnsureBrowser", CodeUnavailable, "playwright run", err)
 		}
 		m.pw = pw
 	}
 
 	if m.cfg.CDPURL != "" {
-		return m.connectCDPLocked()
+		return m.connectCDPLocked(ctx)
 	}
 	return m.launchPersistentLocked()
 }
@@ -294,137 +353,8 @@ func (m *Manager) CloseBrowser() error {
 	return first
 }
 
-// Status returns session JSON fields without requiring the write lock long.
-func (m *Manager) Status(ctx context.Context, openBrowser bool, sessionID string) result.Session {
-	sessionID = m.resolveSessionID(sessionID)
-	st := m.ensureThreadFromState(sessionID)
-	out := result.Session{
-		Base: result.Base{
-			Status:          result.StatusOK,
-			Busy:            m.IsBusy(),
-			SessionID:       sessionID,
-			ActiveSessionID: m.activeSession(),
-		},
-		UserDataDir: m.cfg.UserDataDir,
-		ExportDir:   m.cfg.ExportDir,
-		SessionsDir: m.sessionsDir(),
-	}
-	out.PageWatch = m.copyLastWatch()
-
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	out.ThreadID = st.ThreadID
-	if st.URL != "" {
-		out.URL = st.URL
-	}
-	if m.page != nil {
-		if !m.pageAliveLocked() {
-			m.log.Info("status: dead page; will relaunch persistent profile")
-			m.dropContextLocked()
-		} else {
-			if m.cdpMode && m.browser != nil {
-				if best := pickBestPage(m.browser.Pages()); best != nil {
-					m.page = best
-				}
-			}
-			if m.cdpMode && needsPerplexityHome(m.pageURLLocked()) {
-				if err := m.gotoHomeLocked(ctx); err != nil {
-					out.Status = result.StatusError
-					out.Message = err.Error()
-					out.BrowserOpen = m.page != nil
-					out.URL = m.pageURLLocked()
-					return out
-				}
-			}
-			out.BrowserOpen = true
-			out.URL = m.page.URL()
-			loggedIn, err := detectLogin(m.page)
-			if err != nil {
-				if isTargetClosed(err) {
-					m.dropContextLocked()
-				} else {
-					out.Message = err.Error()
-					out.LoggedIn = false
-					return out
-				}
-			} else {
-				out.LoggedIn = loggedIn
-				if !loggedIn {
-					out.Status = result.StatusNeedLogin
-					if botWall(m.page) {
-						out.Message = "bot / security verification page detected; complete it in Chrome (CDP), then retry status"
-					} else if m.cfg.CDPURL != "" {
-						out.Message = "not logged in on the CDP Chrome tab; sign in there, then retry status or wait_for_login"
-					} else {
-						out.Message = "sign in in the headed browser window, then call wait_for_login or retry"
-					}
-				}
-				return out
-			}
-		}
-	}
-
-	if !openBrowser {
-		out.BrowserOpen = false
-		out.Message = "browser not open"
-		return out
-	}
-
-	if err := m.ensureBrowserLocked(ctx); err != nil {
-		out.Status = result.StatusError
-		out.Message = err.Error()
-		return out
-	}
-	// Non-CDP: always land on home. CDP: only navigate when the tab is blank /
-	// off-site (Chrome session restore often ignores the startup URL). Leave an
-	// already-open Perplexity tab alone to avoid extra Cloudflare hits.
-	if m.cfg.CDPURL == "" || needsPerplexityHome(m.pageURLLocked()) {
-		if err := m.gotoHomeLocked(ctx); err != nil {
-			if isTargetClosed(err) {
-				m.dropContextLocked()
-				if err2 := m.ensureBrowserLocked(ctx); err2 != nil {
-					out.Status = result.StatusError
-					out.Message = err2.Error()
-					return out
-				}
-				if err2 := m.gotoHomeLocked(ctx); err2 != nil {
-					out.Status = result.StatusError
-					out.Message = err2.Error()
-					out.BrowserOpen = m.page != nil
-					return out
-				}
-			} else {
-				out.Status = result.StatusError
-				out.Message = err.Error()
-				out.BrowserOpen = m.page != nil
-				return out
-			}
-		}
-	}
-	out.BrowserOpen = true
-	out.URL = m.page.URL()
-	loggedIn, err := detectLogin(m.page)
-	if err != nil {
-		out.Message = err.Error()
-	} else {
-		out.LoggedIn = loggedIn
-		if !loggedIn {
-			out.Status = result.StatusNeedLogin
-			if botWall(m.page) {
-				out.Message = "bot / security verification page detected; complete it in Chrome (CDP), then retry status"
-			} else if m.cfg.CDPURL != "" {
-				out.Message = "not logged in on the CDP Chrome tab; sign in there, then retry status or wait_for_login"
-			} else {
-				out.Message = "sign in in the headed browser window, then call wait_for_login or retry"
-			}
-		}
-	}
-	return out
-}
-
 // WaitForLogin polls until logged in or timeout.
-func (m *Manager) WaitForLogin(ctx context.Context, timeoutMS int, sessionID string) result.Session {
+func (m *Manager) WaitForLogin(ctx context.Context, timeoutMS int, sessionID string) (result.Session, error) {
 	if timeoutMS <= 0 {
 		timeoutMS = 600_000
 	}
@@ -438,27 +368,30 @@ func (m *Manager) WaitForLogin(ctx context.Context, timeoutMS int, sessionID str
 	for {
 		select {
 		case <-ctx.Done():
-			s := m.Status(context.Background(), true, sessionID)
+			s, _ := m.Status(ctx, false, sessionID)
 			s.Status = result.StatusCancelled
 			s.Message = "wait_for_login cancelled"
-			return s
+			return s, nil
 		case <-runCtx.Done():
-			s := m.Status(context.Background(), true, sessionID)
+			s, _ := m.Status(ctx, false, sessionID)
 			s.Status = result.StatusCancelled
 			s.Message = "wait_for_login cancelled"
-			return s
+			return s, nil
 		default:
 		}
 
-		s := m.Status(ctx, true, sessionID)
+		s, err := m.Status(ctx, true, sessionID)
+		if err != nil {
+			return s, err
+		}
 		if s.LoggedIn && s.Status == result.StatusOK {
 			s.Message = "logged in"
-			return s
+			return s, nil
 		}
 		if time.Now().After(deadline) {
 			s.Status = result.StatusTimeout
 			s.Message = "wait_for_login timed out"
-			return s
+			return s, nil
 		}
 		time.Sleep(poll)
 	}

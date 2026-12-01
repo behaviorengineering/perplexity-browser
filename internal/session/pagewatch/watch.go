@@ -66,7 +66,7 @@ func Create(cfg Config) (*Watch, error) {
 		return nil, newErr("Create", CodeInvalid, "page is required", nil)
 	}
 	if cfg.Now == nil {
-		cfg.Now = time.Now
+		return nil, newErr("Create", CodeInvalid, "Now clock is required", nil)
 	}
 	if cfg.Log == nil {
 		cfg.Log = slog.Default()

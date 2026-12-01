@@ -15,7 +15,10 @@ func TestLoadDefaults(t *testing.T) {
 	t.Setenv("PERPLEXITY_BROWSER_BASE_URL", "")
 	t.Setenv("PERPLEXITY_BROWSER_WARMUP_URL", "")
 
-	cfg := config.Load()
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		t.Fatal(err)
@@ -44,7 +47,10 @@ func TestLoadOverrides(t *testing.T) {
 	t.Setenv("PERPLEXITY_BROWSER_BASE_URL", "https://example.test")
 	t.Setenv("PERPLEXITY_BROWSER_WARMUP_URL", "https://warmup.test")
 
-	cfg := config.Load()
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !cfg.Headless {
 		t.Fatal("expected headless")
 	}
@@ -63,7 +69,10 @@ func TestLoadWarmupURLDisabled(t *testing.T) {
 	// Explicit empty is not possible via envOr; use a sentinel "-" then document
 	// that PERPLEXITY_BROWSER_WARMUP_URL=off disables. Prefer off/none/0.
 	t.Setenv("PERPLEXITY_BROWSER_WARMUP_URL", "off")
-	cfg := config.Load()
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if cfg.WarmupURL != "" {
 		t.Fatalf("WarmupURL should be disabled, got %q", cfg.WarmupURL)
 	}

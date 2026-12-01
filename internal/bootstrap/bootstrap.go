@@ -22,6 +22,7 @@ type Options struct {
 	PackSlug    string
 	Mode        string // deep | search
 	Force       bool
+	DryRun      bool
 }
 
 // Result lists files written by Init.
@@ -32,6 +33,7 @@ type Result struct {
 	PackRel     string
 	Layout      string
 	RepoRoot    string
+	DryRun      bool
 }
 
 // Init writes workflow and pack templates into the consumer repo.
@@ -45,10 +47,22 @@ func Init(opts Options) (Result, error) {
 		return Result{}, err
 	}
 
-	if !opts.Force {
+	if !opts.Force && !opts.DryRun {
 		if err := checkExists(paths); err != nil {
 			return Result{}, err
 		}
+	}
+
+	if opts.DryRun {
+		return Result{
+			Files:       []string{paths.workflow, paths.pack},
+			ProjectName: opts.ProjectName,
+			WorkflowID:  opts.WorkflowID,
+			PackRel:     paths.packRel,
+			Layout:      opts.Layout,
+			RepoRoot:    opts.RepoRoot,
+			DryRun:      true,
+		}, nil
 	}
 
 	vars := opts.templateVars(paths)

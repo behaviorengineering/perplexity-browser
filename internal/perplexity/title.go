@@ -20,41 +20,49 @@ func ApplyTitleHint(page playwright.Page, hint string) error {
 		return nil
 	}
 	force := playwright.LocatorClickOptions{Force: playwright.Bool(true), Timeout: playwright.Float(4_000)}
-
-	// Menu path: thread options → Rename.
-	for _, pat := range ThreadTitleRenamePatterns {
-		re := regexp.MustCompile(pat)
-		item := page.GetByRole("menuitem", playwright.PageGetByRoleOptions{Name: re})
-		n, _ := item.Count()
-		if n == 0 {
-			item = page.GetByText(re)
-			n, _ = item.Count()
-		}
-		if n > 0 {
-			if err := item.First().Click(force); err == nil {
-				time.Sleep(300 * time.Millisecond)
-				if filled := fillTitleField(page, hint); filled {
-					return nil
-				}
-			}
-		}
+	if titleHintViaRenameMenu(page, hint, force) {
+		return nil
 	}
-
-	// Direct title inputs.
 	if fillTitleField(page, hint) {
 		return nil
 	}
+	titleHintViaHeaderClick(page, hint, force)
+	return nil
+}
 
-	// Click a visible thread title header then type (some builds use contenteditable).
+func titleHintViaRenameMenu(page playwright.Page, hint string, force playwright.LocatorClickOptions) bool {
+	for _, pat := range ThreadTitleRenamePatterns {
+		re := regexp.MustCompile(pat)
+		item := page.GetByRole("menuitem", playwright.PageGetByRoleOptions{Name: re})
+		n, err := item.Count()
+		if err != nil || n == 0 {
+			item = page.GetByText(re)
+			n, err = item.Count()
+		}
+		if err != nil || n == 0 {
+			continue
+		}
+		if err := item.First().Click(force); err != nil {
+			continue
+		}
+		time.Sleep(300 * time.Millisecond)
+		if fillTitleField(page, hint) {
+			return true
+		}
+	}
+	return false
+}
+
+func titleHintViaHeaderClick(page playwright.Page, hint string, force playwright.LocatorClickOptions) {
 	for _, sel := range []string{`h1`, `[data-testid*="title" i]`, `header [contenteditable="true"]`} {
 		loc := page.Locator(sel)
-		n, _ := loc.Count()
-		if n == 0 {
+		n, err := loc.Count()
+		if err != nil || n == 0 {
 			continue
 		}
 		first := loc.First()
-		vis, _ := first.IsVisible()
-		if !vis {
+		vis, visErr := first.IsVisible()
+		if visErr != nil || !vis {
 			continue
 		}
 		if err := first.Click(force); err != nil {
@@ -62,13 +70,12 @@ func ApplyTitleHint(page playwright.Page, hint string) error {
 		}
 		time.Sleep(200 * time.Millisecond)
 		if fillTitleField(page, hint) {
-			return nil
+			return
 		}
 		_ = first.PressSequentially(hint, playwright.LocatorPressSequentiallyOptions{Delay: playwright.Float(5)})
 		_ = first.Press("Enter")
-		return nil
+		return
 	}
-	return nil
 }
 
 // SanitizeTitleHintForTest exposes title sanitization for unit tests.

@@ -22,8 +22,13 @@ func WriteHandoff(w io.Writer, res Result) {
 	}
 
 	fmt.Fprintln(w)
-	fmt.Fprintf(w, "Perplexity workflow scaffolded for %q (%s layout).\n\n", res.ProjectName, res.Layout)
-	fmt.Fprintln(w, "Wrote:")
+	if res.DryRun {
+		fmt.Fprintf(w, "Perplexity workflow dry-run for %q (%s layout).\n\n", res.ProjectName, res.Layout)
+		fmt.Fprintln(w, "Would write:")
+	} else {
+		fmt.Fprintf(w, "Perplexity workflow scaffolded for %q (%s layout).\n\n", res.ProjectName, res.Layout)
+		fmt.Fprintln(w, "Wrote:")
+	}
 	for _, f := range res.Files {
 		fmt.Fprintf(w, "  %s\n", f)
 	}

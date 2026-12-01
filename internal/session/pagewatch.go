@@ -5,8 +5,8 @@ import (
 
 	"github.com/mxschmitt/playwright-go"
 
-	"github.com/behaviorengineering/perplexity-browser/internal/pagewatch"
 	"github.com/behaviorengineering/perplexity-browser/internal/result"
+	"github.com/behaviorengineering/perplexity-browser/internal/session/pagewatch"
 )
 
 func (m *Manager) attachWatch(page playwright.Page) *pagewatch.Watch {
@@ -16,6 +16,7 @@ func (m *Manager) attachWatch(page playwright.Page) *pagewatch.Watch {
 	w, err := pagewatch.Create(pagewatch.Config{
 		Page: page,
 		Log:  m.log,
+		Now:  m.now,
 	})
 	if err != nil {
 		m.log.Warn("pagewatch start failed", "err", err)

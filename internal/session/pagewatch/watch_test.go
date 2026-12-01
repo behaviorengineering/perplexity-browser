@@ -126,6 +126,7 @@ func TestWatch_stopIdempotent(t *testing.T) {
 	page := newStubPage("https://www.perplexity.ai/")
 	w, err := Create(Config{
 		Page: page,
+		Now:  func() time.Time { return time.Unix(0, 0) },
 		NewSession: func(PageHook) (sessionAPI, error) {
 			return fs, nil
 		},
@@ -148,6 +149,7 @@ func TestWatch_enableFailUsesFallbackBackend(t *testing.T) {
 	page := newStubPage("https://www.perplexity.ai/search/new")
 	w, err := Create(Config{
 		Page: page,
+		Now:  func() time.Time { return time.Unix(0, 0) },
 		NewSession: func(PageHook) (sessionAPI, error) {
 			return fs, nil
 		},
@@ -170,6 +172,7 @@ func TestWatch_handlersIgnoreAfterStop(t *testing.T) {
 	page := newStubPage("https://www.perplexity.ai/search/new")
 	w, err := Create(Config{
 		Page: page,
+		Now:  func() time.Time { return time.Unix(0, 0) },
 		NewSession: func(PageHook) (sessionAPI, error) {
 			return fs, nil
 		},

@@ -2,135 +2,116 @@
 package cli
 
 import (
-	"context"
-	"flag"
+	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"os"
+	"strings"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
-
-	"github.com/behaviorengineering/perplexity-browser/internal/bootstrap"
-	"github.com/behaviorengineering/perplexity-browser/internal/config"
-	"github.com/behaviorengineering/perplexity-browser/internal/mcptools"
-	"github.com/behaviorengineering/perplexity-browser/internal/session"
+	"github.com/spf13/cobra"
 )
 
 // Version is set by GoReleaser via -ldflags -X github.com/behaviorengineering/perplexity-browser/internal/cli.Version=...
 var Version = "dev"
 
-// Run dispatches init/help/version or starts the MCP stdio server.
+type exitError struct {
+	code int
+	err  error
+}
+
+func (e *exitError) Error() string {
+	if e == nil {
+		return "cli: <nil>"
+	}
+	if e.err != nil {
+		return e.err.Error()
+	}
+	return fmt.Sprintf("exit %d", e.code)
+}
+
+func (e *exitError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.err
+}
+
+func exitErr(code int, err error) error {
+	return &exitError{code: code, err: err}
+}
+
+// Run dispatches Cobra commands. Bare invoke prints the agent operating guide.
 func Run(args []string) int {
-	if len(args) <= 1 {
-		fmt.Print(agentOperatingGuide())
-		return 0
-	}
-	switch args[1] {
-	case "init":
-		return runInit(args[2:])
-	case "help", "-h", "--help":
-		printUsage(os.Stdout)
-		return 0
-	case "version", "-v", "--version":
-		fmt.Printf("perplexity-browser-mcp %s\n", Version)
-		return 0
-	case "serve", "mcp":
-		return runMCP()
-	default:
-		fmt.Fprintf(os.Stderr, "perplexity-browser-mcp: unknown command %q\n", args[1])
-		printUsage(os.Stderr)
-		return 2
-	}
+	return Execute(args, os.Stdout, os.Stderr)
 }
 
-func runMCP() int {
-	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
-	cfg := config.Load()
-	mgr := session.New(cfg, log)
-	mgr.SetVersion(Version)
-
-	server := mcp.NewServer(&mcp.Implementation{
-		Name:    "perplexity-browser",
-		Version: Version,
-		Title:   "Perplexity Browser MCP",
-	}, nil)
-	mcptools.Register(server, mgr, log)
-
-	log.Info("starting", "version", Version, "user_data_dir", cfg.UserDataDir, "session_id", cfg.SessionID, "sessions_dir", cfg.SessionsDir)
-	if err := server.Run(context.Background(), &mcp.StdioTransport{}); err != nil {
-		fmt.Fprintf(os.Stderr, "perplexity-browser-mcp: %v\n", err)
-		_ = mgr.CloseBrowser()
+// Execute runs the Cobra tree with injectable stdout/stderr.
+func Execute(args []string, stdout, stderr io.Writer) int {
+	root := newRoot(stdout, stderr)
+	if len(args) > 1 {
+		root.SetArgs(args[1:])
+	} else {
+		root.SetArgs(nil)
+	}
+	if err := root.Execute(); err != nil {
+		fmt.Fprintf(stderr, "perplexity-browser-mcp: %v\n", err)
+		var ee *exitError
+		if errors.As(err, &ee) && ee != nil {
+			return ee.code
+		}
+		if isUnknownCommand(err) {
+			_ = root.Usage()
+			return 2
+		}
 		return 1
 	}
-	_ = mgr.CloseBrowser()
 	return 0
 }
 
-func runInit(args []string) int {
-	fs := flag.NewFlagSet("init", flag.ContinueOnError)
-	fs.SetOutput(os.Stderr)
-	var (
-		project  string
-		workflow string
-		layout   string
-		pack     string
-		mode     string
-		force    bool
-	)
-	fs.StringVar(&project, "project", "", "project display name (default: repo directory name)")
-	fs.StringVar(&workflow, "workflow", "", "workflow id (default: <repo>-perplexity-research)")
-	fs.StringVar(&layout, "layout", bootstrap.LayoutCursor, "output layout: cursor (default) or docs")
-	fs.StringVar(&pack, "pack", "deep-research", "initial pack filename slug")
-	fs.StringVar(&mode, "mode", "deep", "Perplexity mode for the pack: deep or search")
-	fs.BoolVar(&force, "force", false, "overwrite existing workflow and pack files")
-	if err := fs.Parse(args); err != nil {
-		return 2
+func newRoot(stdout, stderr io.Writer) *cobra.Command {
+	root := &cobra.Command{
+		Use:           "perplexity-browser-mcp",
+		Short:         "Headed Playwright MCP for Perplexity Pro",
+		SilenceUsage:  true,
+		SilenceErrors: true,
+		Args:          cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			_, _ = fmt.Fprint(cmd.OutOrStdout(), agentOperatingGuide())
+			return nil
+		},
 	}
-
-	repo := "."
-	if fs.NArg() > 0 {
-		repo = fs.Arg(0)
-	}
-
-	res, err := bootstrap.Init(bootstrap.Options{
-		RepoRoot:    repo,
-		ProjectName: project,
-		WorkflowID:  workflow,
-		Layout:      layout,
-		PackSlug:    pack,
-		Mode:        mode,
-		Force:       force,
+	root.SetOut(stdout)
+	root.SetErr(stderr)
+	root.CompletionOptions.DisableDefaultCmd = true
+	root.SetHelpCommand(&cobra.Command{
+		Use:   "help [command]",
+		Short: "Show help for a command",
+		RunE: func(c *cobra.Command, args []string) error {
+			return root.Help()
+		},
 	})
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "perplexity-browser-mcp init: %v\n", err)
-		return 1
-	}
-	bootstrap.WriteHandoff(os.Stdout, res)
-	return 0
+	root.AddCommand(newServeCommand())
+	root.AddCommand(newInitCommand())
+	root.AddCommand(newVersionCommand())
+	return root
 }
 
-func printUsage(w io.Writer) {
-	fmt.Fprintf(w, `perplexity-browser-mcp %s
+func newVersionCommand() *cobra.Command {
+	return &cobra.Command{
+		Use:   "version",
+		Short: "Print version",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "perplexity-browser-mcp %s\n", Version)
+			return nil
+		},
+	}
+}
 
-Usage:
-  perplexity-browser-mcp serve        Start MCP stdio server
-  perplexity-browser-mcp init [dir]   Scaffold .cursor/perplexity overlay (or docs/perplexity)
-  perplexity-browser-mcp help         Show this help
-  perplexity-browser-mcp version      Print version
-
-init flags:
-  --project string    Project display name (default: directory name)
-  --workflow string   Workflow id (default: <dir>-perplexity-research)
-  --layout string     cursor (default: .cursor/perplexity overlay) or docs
-  --pack string       Pack slug (default: deep-research)
-  --mode string       deep (default) or search
-  --force             Overwrite existing files
-
-Examples:
-  perplexity-browser-mcp init
-  perplexity-browser-mcp init /path/to/my-repo --project "My App"
-  perplexity-browser-mcp init . --layout docs
-
-`, Version)
+func isUnknownCommand(err error) bool {
+	if err == nil {
+		return false
+	}
+	s := err.Error()
+	return strings.Contains(s, "unknown command") || strings.Contains(s, "unknown flag")
 }
