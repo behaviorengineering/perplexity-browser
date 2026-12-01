@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Export menu fixture</title>
+</head>
+<body>
+  <button type="button" aria-label="More options">More options</button>
+  <div id="menu" hidden>
+    <button type="button" role="menuitem">Export as Markdown</button>
+  </div>
+  <script>
+    document.querySelector('[aria-label="More options"]').addEventListener("click", function () {
+      document.getElementById("menu").hidden = false;
+    });
+    document.querySelector('[role="menuitem"]').addEventListener("click", function () {
+      var blob = new Blob(
+        ["# Perplexity export\n\n## Turn 1 (user)\nfixture prompt\n"],
+        { type: "text/markdown" }
+      );
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "79a0f5ef-7f85-4f69-b1f4-cfa3fed7832f";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    });
+  </script>
+</body>
+</html>

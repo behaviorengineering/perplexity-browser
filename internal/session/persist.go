@@ -156,6 +156,32 @@ func (m *Manager) openPersistedThreadURL(ctx context.Context, sessionID string) 
 	return m.openThreadURLLocked(ctx, st.URL)
 }
 
+// shouldOpenSavedThread reports whether export/continue should Goto savedURL.
+// A visible Perplexity thread stays put so a stale November session URL cannot
+// replace the chat the operator is looking at.
+func shouldOpenSavedThread(currentURL, savedURL string) bool {
+	saved := strings.TrimSpace(savedURL)
+	if saved == "" {
+		return false
+	}
+	cur := strings.TrimSpace(currentURL)
+	if cur == "" {
+		return true
+	}
+	if cur == saved || strings.HasPrefix(cur, saved) {
+		return false
+	}
+	return !isPerplexityThreadURL(cur)
+}
+
+func isPerplexityThreadURL(pageURL string) bool {
+	u := strings.ToLower(strings.TrimSpace(pageURL))
+	if !strings.Contains(u, "perplexity.ai") {
+		return false
+	}
+	return strings.Contains(u, "/search/") || strings.Contains(u, "/session/")
+}
+
 func (m *Manager) openThreadURLLocked(ctx context.Context, url string) error {
 	_ = ctx
 	url = strings.TrimSpace(url)

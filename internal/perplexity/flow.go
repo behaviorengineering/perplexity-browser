@@ -46,29 +46,41 @@ func (e *ErrUIChanged) Error() string {
 	return fmt.Sprintf("ui_changed [%s]: %s", e.Op, e.Msg)
 }
 
-// GotoHome navigates to the Perplexity home URL, reloads once to clear stale
-// collection/project prompts that sometimes appear on first paint, then settles.
+// GotoHome navigates to the Perplexity home URL when the tab is not already
+// on home compose, then settles. Cold land from off-site reloads once.
 func GotoHome(page playwright.Page, baseURL string) error {
 	return GotoHomeViaWarmup(page, "", baseURL)
 }
 
-// GotoHomeViaWarmup optionally opens warmupURL first (e.g. google.com) when the
-// tab is not already on Perplexity, then navigates to baseURL + reload settle.
+// GotoHomeViaWarmup follows PlanHomeNavigation: reuse an existing home
+// compose, hop to home from another Perplexity page without reload, or
+// warmup + goto + reload on a cold off-site tab.
 func GotoHomeViaWarmup(page playwright.Page, warmupURL, baseURL string) error {
 	if page == nil {
 		return fmt.Errorf("no page")
 	}
-	if err := maybeWarmup(page, warmupURL, baseURL); err != nil {
-		return err
+	plan := PlanHomeNavigation(page.URL(), warmupURL, baseURL)
+	if plan.Idle() {
+		DismissBlockingDialogs(page)
+		return nil
 	}
-	if _, err := page.Goto(baseURL, playwright.PageGotoOptions{
-		WaitUntil: playwright.WaitUntilStateDomcontentloaded,
-		Timeout:   playwright.Float(60_000),
-	}); err != nil {
-		return fmt.Errorf("goto home: %w", err)
+	if plan.Warmup {
+		if err := maybeWarmup(page, warmupURL, baseURL); err != nil {
+			return err
+		}
 	}
-	if err := ReloadAfterNavigate(page); err != nil {
-		return err
+	if plan.Goto {
+		if _, err := page.Goto(baseURL, playwright.PageGotoOptions{
+			WaitUntil: playwright.WaitUntilStateDomcontentloaded,
+			Timeout:   playwright.Float(60_000),
+		}); err != nil {
+			return fmt.Errorf("goto home: %w", err)
+		}
+	}
+	if plan.Reload {
+		if err := ReloadAfterNavigate(page); err != nil {
+			return err
+		}
 	}
 	WaitAfterHome(page)
 	DismissBlockingDialogs(page)
