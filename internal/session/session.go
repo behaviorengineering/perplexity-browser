@@ -38,7 +38,11 @@ type Manager struct {
 	defaultSessionID string
 	activeSessionID  string
 
-	lastWatch *result.PageWatch
+	version          string
+	lastWatch        *result.PageWatch
+	lastExportMethod string
+	lastExportPath   string
+	lastExportStatus string
 }
 
 // New creates a Manager (browser not started until EnsureBrowser).
@@ -51,6 +55,13 @@ func New(cfg config.Config, log *slog.Logger) *Manager {
 
 // Config returns a copy of runtime config.
 func (m *Manager) Config() config.Config { return m.cfg }
+
+// SetVersion records the binary identity for diagnose JSON.
+func (m *Manager) SetVersion(v string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.version = strings.TrimSpace(v)
+}
 
 // AttachPageForTest sets the active page without launching a browser.
 // Tests use this to drive export against a local fixture.
@@ -536,10 +547,10 @@ func inferLoggedIn(s loginSignals) bool {
 	return s.ComposeCount > 0
 }
 
-// detectLogin uses fail-closed heuristics from the technical appendix.
-func detectLogin(page playwright.Page) (bool, error) {
+// inspectPage gathers URL, bot-wall, and compose-count without navigating.
+func inspectPage(page playwright.Page) (loginSignals, error) {
 	if page == nil {
-		return false, fmt.Errorf("no page")
+		return loginSignals{}, fmt.Errorf("no page")
 	}
 	sig := loginSignals{
 		URL:     page.URL(),
@@ -548,9 +559,18 @@ func detectLogin(page playwright.Page) (bool, error) {
 	compose := page.Locator(`div[contenteditable="true"], textarea, [role="textbox"]`)
 	n, err := compose.Count()
 	if err != nil {
-		return false, err
+		return sig, err
 	}
 	sig.ComposeCount = n
+	return sig, nil
+}
+
+// detectLogin uses fail-closed heuristics from the technical appendix.
+func detectLogin(page playwright.Page) (bool, error) {
+	sig, err := inspectPage(page)
+	if err != nil {
+		return false, err
+	}
 	return inferLoggedIn(sig), nil
 }
 

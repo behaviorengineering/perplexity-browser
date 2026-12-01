@@ -88,3 +88,36 @@ type Session struct {
 	BrowserOpen bool       `json:"browser_open"`
 	PageWatch   *PageWatch `json:"page_watch,omitempty"`
 }
+
+// Diagnose is a read-only perplexity_session action=diagnose snapshot.
+// Navigated is always false: diagnose must not Goto or Reload.
+type Diagnose struct {
+	Base
+	LoggedIn         bool       `json:"logged_in"`
+	BrowserOpen      bool       `json:"browser_open"`
+	Navigated        bool       `json:"navigated"`
+	Version          string     `json:"version,omitempty"`
+	BrowserBackend   string     `json:"browser_backend,omitempty"`
+	CDPURL           string     `json:"cdp_url,omitempty"`
+	CDPConnected     bool       `json:"cdp_connected"`
+	Channel          string     `json:"channel,omitempty"`
+	UserDataDir      string     `json:"user_data_dir,omitempty"`
+	ExportDir        string     `json:"export_dir,omitempty"`
+	SessionsDir      string     `json:"sessions_dir,omitempty"`
+	ComposeVisible   int        `json:"compose_visible"`
+	BotWall          bool       `json:"bot_wall"`
+	AuthPath         bool       `json:"auth_path"`
+	OnHome           bool       `json:"on_home"`
+	OnSite           bool       `json:"on_site"`
+	WouldIdle        bool       `json:"would_idle"`
+	WouldWarmup      bool       `json:"would_warmup"`
+	WouldGoto        bool       `json:"would_goto"`
+	WouldReload      bool       `json:"would_reload"`
+	SavedThreadURL   string     `json:"saved_thread_url,omitempty"`
+	SavedThreadID    string     `json:"saved_thread_id,omitempty"`
+	LastExportMethod string     `json:"last_export_method,omitempty"`
+	LastExportPath   string     `json:"last_export_path,omitempty"`
+	LastExportStatus string     `json:"last_export_status,omitempty"`
+	PageWatch        *PageWatch `json:"page_watch,omitempty"`
+	Hints            []string   `json:"hints,omitempty"`
+}

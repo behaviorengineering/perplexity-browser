@@ -22,7 +22,7 @@ func Register(server *mcp.Server, mgr *session.Manager, log *slog.Logger) {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "perplexity_session",
-		Description: "Check login/browser status, wait for human login, cancel an in-flight wait, or close the browser (keeps the profile).",
+		Description: "Check login/browser status, diagnose a read-only snapshot (no Goto/Reload), wait for human login, cancel an in-flight wait, or close the browser (keeps the profile).",
 	}, h.session)
 
 	mcp.AddTool(server, &mcp.Tool{
@@ -49,7 +49,7 @@ type handlers struct {
 }
 
 type sessionIn struct {
-	Action    string `json:"action" jsonschema:"status, wait_for_login, close, or cancel"`
+	Action    string `json:"action" jsonschema:"status, diagnose, wait_for_login, close, or cancel"`
 	SessionID string `json:"session_id,omitempty" jsonschema:"optional override; default is Cursor workspace folder name from MCP roots"`
 	TimeoutMS int    `json:"timeout_ms,omitempty" jsonschema:"timeout for wait_for_login in milliseconds"`
 }
@@ -99,6 +99,8 @@ func (h *handlers) session(ctx context.Context, req *mcp.CallToolRequest, in ses
 	case "status":
 		s := h.mgr.Status(ctx, true, scope)
 		return jsonResult(s)
+	case "diagnose":
+		return jsonResult(h.mgr.Diagnose(ctx, scope))
 	case "wait_for_login":
 		if !h.mgr.TryBegin() {
 			return jsonResult(result.Session{
@@ -129,7 +131,7 @@ func (h *handlers) session(ctx context.Context, req *mcp.CallToolRequest, in ses
 		return jsonResult(result.Session{
 			Base: result.Base{
 				Status:  result.StatusError,
-				Message: fmt.Sprintf("unknown action %q (use status, wait_for_login, close, cancel)", action),
+				Message: fmt.Sprintf("unknown action %q (use status, diagnose, wait_for_login, close, cancel)", action),
 			},
 		})
 	}

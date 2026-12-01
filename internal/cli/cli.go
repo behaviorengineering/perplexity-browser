@@ -48,6 +48,7 @@ func runMCP() int {
 	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	cfg := config.Load()
 	mgr := session.New(cfg, log)
+	mgr.SetVersion(Version)
 
 	server := mcp.NewServer(&mcp.Implementation{
 		Name:    "perplexity-browser",

@@ -21,6 +21,149 @@ import (
 	"github.com/behaviorengineering/perplexity-browser/internal/session"
 )
 
+func TestMCPClientDiagnoseWithoutBrowser(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	cs, stop := startMCPClient(t, ctx, nil)
+	defer stop()
+
+	res, err := cs.CallTool(ctx, &mcp.CallToolParams{
+		Name: "perplexity_session",
+		Arguments: map[string]any{
+			"action":     "diagnose",
+			"session_id": "mcp-client-test",
+		},
+	})
+	if err != nil {
+		t.Fatalf("CallTool diagnose: %v", err)
+	}
+	body := toolText(t, res)
+	var out struct {
+		Status         string   `json:"status"`
+		Navigated      bool     `json:"navigated"`
+		BrowserOpen    bool     `json:"browser_open"`
+		Version        string   `json:"version"`
+		ComposeVisible int      `json:"compose_visible"`
+		Hints          []string `json:"hints"`
+		Message        string   `json:"message"`
+	}
+	if err := json.Unmarshal([]byte(body), &out); err != nil {
+		t.Fatalf("decode diagnose JSON: %v\n%s", err, body)
+	}
+	if out.Status != "ok" {
+		t.Fatalf("status %q message %q body %s", out.Status, out.Message, body)
+	}
+	if out.Navigated {
+		t.Fatal("diagnose navigated")
+	}
+	if out.BrowserOpen {
+		t.Fatal("browser_open true with no page")
+	}
+	if out.Version != "test" {
+		t.Fatalf("version %q want test", out.Version)
+	}
+	if !containsHint(out.Hints, "browser is not attached; diagnose does not launch Chrome or navigate") {
+		t.Fatalf("missing no-browser hint: %v", out.Hints)
+	}
+	if !containsHint(out.Hints, "this report cannot see Cursor MCP Connection closed or a SIGKILL of the binary") {
+		t.Fatalf("missing outside-process hint: %v", out.Hints)
+	}
+}
+
+func TestMCPClientDiagnoseDoesNotNavigate(t *testing.T) {
+	page, stopBrowser := startChromiumPage(t)
+	defer stopBrowser()
+
+	_, thisFile, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("runtime.Caller failed")
+	}
+	fixtureDir := filepath.Join(filepath.Dir(thisFile), "..", "perplexity", "testdata")
+	srv := httptest.NewServer(http.FileServer(http.Dir(fixtureDir)))
+	defer srv.Close()
+
+	fixtureURL := srv.URL + "/compose-home.html"
+	if _, err := page.Goto(fixtureURL, playwright.PageGotoOptions{
+		WaitUntil: playwright.WaitUntilStateDomcontentloaded,
+		Timeout:   playwright.Float(30_000),
+	}); err != nil {
+		t.Fatalf("goto fixture: %v", err)
+	}
+	before := page.URL()
+
+	mgr := session.New(testConfig(t), slog.Default())
+	mgr.AttachPageForTest(page)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	cs, stop := startMCPClient(t, ctx, mgr)
+	defer stop()
+
+	res, err := cs.CallTool(ctx, &mcp.CallToolParams{
+		Name: "perplexity_session",
+		Arguments: map[string]any{
+			"action":     "diagnose",
+			"session_id": "mcp-client-test",
+		},
+	})
+	if err != nil {
+		t.Fatalf("CallTool diagnose: %v", err)
+	}
+	body := toolText(t, res)
+	var out struct {
+		Status         string   `json:"status"`
+		Navigated      bool     `json:"navigated"`
+		BrowserOpen    bool     `json:"browser_open"`
+		ComposeVisible int      `json:"compose_visible"`
+		WouldIdle      bool     `json:"would_idle"`
+		WouldGoto      bool     `json:"would_goto"`
+		URL            string   `json:"url"`
+		LoggedIn       bool     `json:"logged_in"`
+		Message        string   `json:"message"`
+		Hints          []string `json:"hints"`
+	}
+	if err := json.Unmarshal([]byte(body), &out); err != nil {
+		t.Fatalf("decode diagnose JSON: %v\n%s", err, body)
+	}
+	if out.Status != "ok" {
+		t.Fatalf("status %q message %q body %s", out.Status, out.Message, body)
+	}
+	if out.Navigated {
+		t.Fatal("diagnose navigated")
+	}
+	if !out.BrowserOpen {
+		t.Fatal("browser_open false with attached page")
+	}
+	if out.ComposeVisible < 1 {
+		t.Fatalf("compose_visible %d", out.ComposeVisible)
+	}
+	if out.WouldIdle {
+		t.Fatal("localhost fixture should not be idle home")
+	}
+	if !out.WouldGoto {
+		t.Fatal("localhost fixture should would_goto")
+	}
+	after := page.URL()
+	if after != before {
+		t.Fatalf("URL changed %q -> %q", before, after)
+	}
+	if !strings.Contains(after, "compose-home.html") {
+		t.Fatalf("URL %q left the fixture", after)
+	}
+	if !containsHint(out.Hints, "compose is visible but Search would Goto or Reload this tab") {
+		t.Fatalf("missing would-home hint: %v", out.Hints)
+	}
+}
+
+func containsHint(hints []string, want string) bool {
+	for _, h := range hints {
+		if h == want {
+			return true
+		}
+	}
+	return false
+}
+
 func TestMCPClientListsExportTool(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
@@ -116,6 +259,7 @@ func startMCPClient(t *testing.T, ctx context.Context, mgr *session.Manager) (*m
 	if mgr == nil {
 		mgr = session.New(testConfig(t), slog.Default())
 	}
+	mgr.SetVersion("test")
 	server := mcp.NewServer(&mcp.Implementation{Name: "perplexity-browser", Version: "test"}, nil)
 	mcptools.Register(server, mgr, slog.Default())
 	t1, t2 := mcp.NewInMemoryTransports()

@@ -41,7 +41,7 @@ Rebuild plugin bin, ask the human to restart MCP, then call perplexity_export
 
 **CONSTRAINT:** MUST drive MCP tools through `mcp.NewInMemoryTransports` plus `mcptools.Register`, not through Cursor's plugin process.
 
-- MUST: use `TestMCPClientExportSavesMarkdown` / `TestMCPClientListsExportTool` as the client pattern
+- MUST: use `TestMCPClientExportSavesMarkdown` / `TestMCPClientListsExportTool` / `TestMCPClientDiagnoseWithoutBrowser` as the client pattern
 - MUST NOT: `cp` a workspace binary into `~/.cursor/plugins/local/perplexity-browser/bin` to "run the tests"
 
 Enforcement: new MCP-tool tests live under `internal/mcptools/` and call `CallTool`; grep the diff for `NewInMemoryTransports`
@@ -106,7 +106,7 @@ t.Fatalf("chromium: %v", err) // breaks go test ./... without Playwright browser
 Before choosing a test or a live MCP call, complete this gate in working memory:
 
 ```text
-Candidate: [Search | export download | login | plugin Connection closed]
+Candidate: [Search | export download | login | plugin Connection closed | diagnose]
 Needs headed Cursor MCP: YES: [quote the user asking to drive the live tab] / NO
 Decision: go test | live MCP after ops binary install | both
 ```
@@ -116,7 +116,7 @@ IF YES → MUST still run `go test` first, then skill `perplexity-browser-ops` f
 
 ## Steps
 
-1. **Reproduce in tests:** add or run the smallest `go test` that fails the same way (home reload, no `.md`, stale `/search/` URL, `need_login` with compose visible).
+1. **Reproduce in tests:** add or run the smallest `go test` that fails the same way (home reload, no `.md`, stale `/search/` URL, `need_login` with compose visible). For a live headed tab, `perplexity_session action=diagnose` is inspect-only; it is not a substitute for `go test`.
 2. **Fix the code under test:** Search plan, `shouldOpenSavedThread`, `TryUIExportMarkdown`, or login inference.
 3. **Re-run:** `go test ./internal/mcptools/ ./internal/perplexity/ ./internal/session/`.
 4. **Plugin (optional):** only if the human asked to use Cursor tools, load `perplexity-browser-ops`.
