@@ -32,8 +32,11 @@ type Config struct {
 	Channel          string
 	CDPURL           string
 	CDPAutoLaunch    bool
-	ChromeApp        string
-	LogPrompts       bool
+	// SharedChromeDir holds, per CDP port, the slots of the servers using the shared Chrome and the record of
+	// a Chrome a server launched, so the last server to leave can stop it.
+	SharedChromeDir string
+	ChromeApp       string
+	LogPrompts      bool
 }
 
 func envUnset(key string) bool {
@@ -44,7 +47,8 @@ func needsHomeDir() bool {
 	return envUnset("PERPLEXITY_BROWSER_USER_DATA_DIR") ||
 		envUnset("PERPLEXITY_BROWSER_EXPORT_DIR") ||
 		envUnset("PERPLEXITY_BROWSER_SESSIONS_DIR") ||
-		envUnset("PERPLEXITY_BROWSER_STATE_PATH")
+		envUnset("PERPLEXITY_BROWSER_STATE_PATH") ||
+		envUnset("PERPLEXITY_BROWSER_SHARED_CHROME_DIR")
 }
 
 // Load reads environment variables with defaults from the technical appendix.
@@ -73,6 +77,7 @@ func Load() (Config, error) {
 		Channel:          strings.TrimSpace(os.Getenv("PERPLEXITY_BROWSER_CHANNEL")),
 		CDPURL:           strings.TrimSpace(os.Getenv("PERPLEXITY_BROWSER_CDP_URL")),
 		CDPAutoLaunch:    envBool("PERPLEXITY_BROWSER_CDP_AUTO_LAUNCH", true),
+		SharedChromeDir:  envOr("PERPLEXITY_BROWSER_SHARED_CHROME_DIR", filepath.Join(root, "shared-chrome")),
 		ChromeApp:        envOr("PERPLEXITY_BROWSER_CHROME_APP", defaultChromeApp()),
 		LogPrompts:       envBool("PERPLEXITY_BROWSER_LOG_PROMPTS", false),
 	}, nil
