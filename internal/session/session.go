@@ -22,8 +22,8 @@ import (
 // PlaywrightStart starts the Playwright driver.
 type PlaywrightStart func() (*playwright.Playwright, error)
 
-// ChromeLaunch starts Chrome for CDP auto-launch.
-type ChromeLaunch func(ctx context.Context, cfg cdp.LaunchConfig) error
+// ChromeLaunch starts Chrome for CDP auto-launch and returns its process id.
+type ChromeLaunch func(ctx context.Context, cfg cdp.LaunchConfig) (int, error)
 
 // CDPWait polls until CDP /json/version is ready.
 type CDPWait func(ctx context.Context, cdpURL string) error
@@ -57,6 +57,7 @@ type Manager struct {
 	browser    playwright.BrowserContext
 	page       playwright.Page
 	cdpMode    bool
+	share      *chromeShare // set on the first CDP connect
 
 	threadID string
 	mode     string
@@ -87,7 +88,7 @@ func New(opts Options) *Manager {
 	}
 	launchChrome := opts.LaunchChrome
 	if launchChrome == nil {
-		launchChrome = func(ctx context.Context, cfg cdp.LaunchConfig) error {
+		launchChrome = func(ctx context.Context, cfg cdp.LaunchConfig) (int, error) {
 			return cdp.LaunchChrome(ctx, cfg, opts.Log)
 		}
 	}

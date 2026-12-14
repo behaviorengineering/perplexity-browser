@@ -66,8 +66,22 @@ func runMCP() error {
 			runErr = closeErr
 		}
 	}
+	if leaveErr := leaveSharedChrome(mgr); leaveErr != nil {
+		log.Error("leave shared Chrome", "err", leaveErr)
+		if runErr == nil {
+			runErr = leaveErr
+		}
+	}
 	if runErr != nil {
 		return exitErr(1, runErr)
 	}
 	return nil
+}
+
+// leaveSharedChrome gives the shared Chrome hand-off its own short budget, because the serve context has
+// already ended by the time the server exits.
+func leaveSharedChrome(mgr *session.Manager) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	return mgr.LeaveSharedChrome(ctx)
 }

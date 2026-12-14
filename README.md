@@ -49,6 +49,8 @@ If Cloudflare / “security verification” blocks you on **Chromium for Testing
 
 When `PERPLEXITY_BROWSER_CDP_URL` is set, the MCP **auto-launches Google Chrome** with the same flags as `scripts/chrome-cdp.sh` if nothing is listening on that port (`PERPLEXITY_BROWSER_CDP_AUTO_LAUNCH=1`, default). Playwright-go then attaches over CDP. Chrome cold-starts on **`PERPLEXITY_BROWSER_WARMUP_URL`** (default `https://www.google.com`); the MCP then navigates to Perplexity when needed. If the restored tab is blank or off-site, `status` / `wait_for_login` warm up then open Perplexity; an already-open Perplexity tab is left alone. `close` disconnects only; Chrome stays open for login. Set `PERPLEXITY_BROWSER_CDP_AUTO_LAUNCH=0` to require a manual `chrome-cdp.sh` start.
 
+Every MCP server on one port shares that Chrome, so **the last server to exit stops it**. Each server that connects holds a slot in `PERPLEXITY_BROWSER_SHARED_CHROME_DIR/<port>`: a file held with an operating-system lock that the system releases when the server ends, however it ends. A server that auto-launches Chrome records its pid and start time there, and starts it in a process group of its own, so a supervisor such as [processconcierge](https://github.com/behaviorengineering/processconcierge) that stops one server's group leaves the shared Chrome running for the others. When a server exits and no slot is held any more, it stops the recorded Chrome; the profile stays on disk. A Chrome you started yourself, such as with `scripts/chrome-cdp.sh`, has no record and is never stopped. Before launching, a server waits up to 3 seconds for a Chrome another server may be starting.
+
 Alternative without CDP (Playwright launches Chromium/Chrome directly):
 
 ```json
@@ -144,6 +146,7 @@ Use the plugin or [ai-copilots/BOOTSTRAP.md](ai-copilots/BOOTSTRAP.md) for skill
 | `PERPLEXITY_BROWSER_CDP_URL` | (empty) — when set, attach over CDP instead of Playwright launch |
 | `PERPLEXITY_BROWSER_CDP_AUTO_LAUNCH` | `1` — launch Chrome like `scripts/chrome-cdp.sh` when CDP connect fails |
 | `PERPLEXITY_BROWSER_CHROME_APP` | OS default Google Chrome path |
+| `PERPLEXITY_BROWSER_SHARED_CHROME_DIR` | `~/.perplexity-browser-mcp/shared-chrome`: per-port slots of the servers sharing Chrome, and the record of a Chrome a server launched |
 
 ## Known UI quirks
 

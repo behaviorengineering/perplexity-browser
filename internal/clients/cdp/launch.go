@@ -28,30 +28,32 @@ type Logger interface {
 	Info(msg string, args ...any)
 }
 
-// LaunchChrome starts Chrome with remote debugging for the given profile.
-func LaunchChrome(ctx context.Context, cfg LaunchConfig, log Logger) error {
+// LaunchChrome starts Chrome with remote debugging for the given profile, and returns its process id.
+// Chrome runs in a process group of its own, because many MCP servers share it: a supervisor that stops
+// the launching server's group must not take the shared Chrome with it.
+func LaunchChrome(ctx context.Context, cfg LaunchConfig, log Logger) (int, error) {
 	if err := outbound.RequireBound(ctx); err != nil {
 		if errors.Is(err, outbound.ErrContextRequired) {
-			return newErr("LaunchChrome", CodeInvalid, "context is required", err)
+			return 0, newErr("LaunchChrome", CodeInvalid, "context is required", err)
 		}
-		return newErr("LaunchChrome", CodeFailedPrecondition, "missing deadline", err)
+		return 0, newErr("LaunchChrome", CodeFailedPrecondition, "missing deadline", err)
 	}
 	if log == nil {
-		return newErr("LaunchChrome", CodeInvalid, "log is required", nil)
+		return 0, newErr("LaunchChrome", CodeInvalid, "log is required", nil)
 	}
 	if err := os.MkdirAll(cfg.UserDataDir, 0o700); err != nil {
-		return newErr("LaunchChrome", CodeUnavailable, "create user data dir", err)
+		return 0, newErr("LaunchChrome", CodeUnavailable, "create user data dir", err)
 	}
 	if cfg.ChromeApp == "" {
-		return newErr("LaunchChrome", CodeInvalid, "chrome binary path is empty", nil)
+		return 0, newErr("LaunchChrome", CodeInvalid, "chrome binary path is empty", nil)
 	}
 	if _, err := os.Stat(cfg.ChromeApp); err != nil {
-		return newErr("LaunchChrome", CodeUnavailable, fmt.Sprintf("chrome binary %q", cfg.ChromeApp), err)
+		return 0, newErr("LaunchChrome", CodeUnavailable, fmt.Sprintf("chrome binary %q", cfg.ChromeApp), err)
 	}
 
 	port, err := PortFromURL(cfg.CDPURL)
 	if err != nil {
-		return err
+		return 0, err
 	}
 
 	args := []string{
@@ -69,11 +71,23 @@ func LaunchChrome(ctx context.Context, cfg LaunchConfig, log Logger) error {
 	cmd := exec.Command(cfg.ChromeApp, args...)
 	cmd.Stdout = io.Discard
 	cmd.Stderr = io.Discard
+	ownProcessGroup(cmd)
 	if err := outbound.StartProcess(ctx, cmd); err != nil {
-		return newErr("LaunchChrome", CodeUnavailable, "start chrome", err)
+		if cmd.Process != nil {
+			// The start reported an error after Chrome began, such as the budget running out mid-start.
+			// Nothing would track this Chrome, so stop it now.
+			err = errors.Join(err, cmd.Process.Kill())
+		}
+		return 0, newErr("LaunchChrome", CodeUnavailable, "start chrome", err)
 	}
-	log.Info("launched Chrome for CDP", "chrome", cfg.ChromeApp, "port", port, "profile", cfg.UserDataDir, "start_url", startURL)
-	return nil
+	pid := cmd.Process.Pid
+	go func() {
+		// Reap Chrome when it exits, so it never lingers as a zombie under this server.
+		waitErr := cmd.Wait()
+		log.Info("Chrome for CDP exited", "pid", pid, "err", waitErr)
+	}()
+	log.Info("launched Chrome for CDP", "chrome", cfg.ChromeApp, "pid", pid, "port", port, "profile", cfg.UserDataDir, "start_url", startURL)
+	return pid, nil
 }
 
 // PortFromURL returns the remote-debugging port encoded in a CDP websocket/HTTP URL.
