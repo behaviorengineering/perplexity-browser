@@ -111,4 +111,4 @@ For non-trivial runs, create `{{RESEARCH_NOTE_PATH}}` with:
 
 Regenerate scaffold: `perplexity-browser-mcp init --force` from this repo root.
 
-MCP install: [perplexity-browser README](https://github.com/behaviorengineering/perplexity-browser).
+MCP install: [perplexity-browser README](https://github.com/xynova-labs/perplexity-browser).
