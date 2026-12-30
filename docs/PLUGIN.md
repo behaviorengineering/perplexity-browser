@@ -9,7 +9,7 @@ Manifests: `.cursor-plugin/` (Cursor), `.claude-plugin/` (Claude Code). MCP: `mc
 Cursor indexes a **real directory** under `~/.cursor/plugins/local/`. It does **not** load a symlink whose target is outside that folder.
 
 ```bash
-git clone git@github.com:behaviorengineering/perplexity-browser.git ~/.cursor/plugins/local/perplexity-browser
+git clone git@github.com:xynova-labs/perplexity-browser.git ~/.cursor/plugins/local/perplexity-browser
 cd ~/.cursor/plugins/local/perplexity-browser
 make build
 ```
@@ -24,14 +24,14 @@ make build
 
 Workflow:
 
-1. Edit in that directory, open a PR on `github.com/behaviorengineering/perplexity-browser`
+1. Edit in that directory, open a PR on `github.com/xynova-labs/perplexity-browser`
 2. `git pull` after merge
 3. **Developer: Reload Window**
 4. Start a **new** Agent conversation
 
 ## Team marketplace
 
-1. Dashboard or Claude: import marketplace from `https://github.com/behaviorengineering/perplexity-browser`
+1. Dashboard or Claude: import marketplace from `https://github.com/xynova-labs/perplexity-browser`
 2. Install plugin `perplexity-browser`
 3. From the installed plugin directory (or after clone): `make build` or `make install` so `bin/perplexity-browser-mcp` exists for the wrapper. Do not `cp` a binary from another clone onto that path (macOS may SIGKILL it; MCP error -32000). Skill `perplexity-browser-ops` owns `go build -o` a new name, then `mv`.
 
