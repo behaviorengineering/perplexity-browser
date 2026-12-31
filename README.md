@@ -2,7 +2,7 @@
 
 Go MCP server that drives **perplexity.ai** in a headed Playwright browser (Pro login, Deep research, continue, export).
 
-Agents: start at [AGENTS.md](AGENTS.md). Skills: [ai-copilots/](ai-copilots/).
+Agents: start at [AGENTS.md](AGENTS.md). Skills: [.agents/](.agents/).
 
 **Status:** P3 — session, research, continue, and export are wired.
 
@@ -124,7 +124,7 @@ See **[docs/repo-integration.md](docs/repo-integration.md)** for layouts, agent 
 | `perplexity-browser-mcp init [dir]` | Write host overlay (default: `.cursor/perplexity/project-persona.md` + one pack) |
 | `perplexity-browser-mcp help` | Init flags and examples |
 
-Use the plugin or [ai-copilots/BOOTSTRAP.md](ai-copilots/BOOTSTRAP.md) for skill discovery; host packs live under `.cursor/perplexity/`.
+Use the plugin or [.agents/BOOTSTRAP.md](.agents/BOOTSTRAP.md) for skill discovery; host packs live under `.cursor/perplexity/`.
 
 ## Env
 

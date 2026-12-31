@@ -16,7 +16,7 @@
 Human installs MCP + logs in once
         │
         ▼
-perplexity-browser plugin OR BOOTSTRAP ln  →  ai-copilots/skills in IDE
+perplexity-browser plugin OR BOOTSTRAP ln  →  .agents/skills in IDE
 perplexity-browser-mcp init [repo]       →  .cursor/perplexity/project-persona.md + packs/
         │
         ▼

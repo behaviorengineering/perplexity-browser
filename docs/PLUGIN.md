@@ -59,7 +59,7 @@ Scaffold a new host:
 perplexity-browser-mcp init .
 ```
 
-Do not duplicate library research skills into the host `.cursor/skills/` tree. Use the plugin or [ai-copilots/BOOTSTRAP.md](../ai-copilots/BOOTSTRAP.md) for skill discovery.
+Do not duplicate library research skills into the host `.cursor/skills/` tree. Use the plugin or [.agents/BOOTSTRAP.md](../.agents/BOOTSTRAP.md) for skill discovery.
 
 ## Claude Code
 
@@ -69,8 +69,8 @@ Install from marketplace or:
 claude plugin validate --plugin-dir /path/to/perplexity-browser
 ```
 
-Skills load from `./ai-copilots/skills/`; MCP from `.mcp.json`.
+Skills load from `./.agents/skills/`; MCP from `.mcp.json`.
 
 ## Fallback without plugin
 
-Go module consumers: [ai-copilots/BOOTSTRAP.md](../ai-copilots/BOOTSTRAP.md) (`ln -snf` into `.cursor/skills/`). Use when the plugin is unavailable (some agents, Copilot, Codex).
+Go module consumers: [.agents/BOOTSTRAP.md](../.agents/BOOTSTRAP.md) (`ln -snf` into `.cursor/skills/`). Use when the plugin is unavailable (some agents, Copilot, Codex).
