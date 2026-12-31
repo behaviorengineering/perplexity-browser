@@ -20,7 +20,7 @@ IF `.cursor/skills/perplexity-browser-ops/SKILL.md` (Cursor) or `.github/skills/
 
 ## SonarCloud
 
-This repository is scanned by SonarCloud. The SonarCloud organization is `behaviorengineering`. The project key is `behaviorengineering_perplexity-browser`.
+This repository is scanned by SonarCloud. The SonarCloud organization is `xynova-labs`. The project key is `xynova-labs_perplexity-browser`.
 
 SonarCloud uses Autoscan (automatic analysis) on `main` and on pull requests. The quality gate requires new-code security rating A.
 
