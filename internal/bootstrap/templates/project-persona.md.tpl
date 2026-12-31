@@ -1,6 +1,6 @@
 # Project Perplexity persona ({{PROJECT_NAME}})
 
-Scaffold for this consumer repo. Install the **perplexity-browser** plugin (skills `perplexity-browser-research` and `perplexity-browser-ops`) or wire skills with [ai-copilots/BOOTSTRAP.md](ai-copilots/BOOTSTRAP.md). Do not copy research SKILL.md into `.cursor/skills/`.
+Scaffold for this consumer repo. Install the **perplexity-browser** plugin (skills `perplexity-browser-research` and `perplexity-browser-ops`) or wire skills with the `.agents/BOOTSTRAP.md` of the perplexity-browser module. Do not copy research SKILL.md into `.cursor/skills/`.
 
 ## Who we are
 

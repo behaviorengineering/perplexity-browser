@@ -34,7 +34,7 @@ func WriteHandoff(w io.Writer, res Result) {
 	}
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Next steps:")
-	fmt.Fprintln(w, "  1. Install the perplexity-browser Cursor or Claude plugin (see docs/PLUGIN.md), or wire ai-copilots/BOOTSTRAP.md.")
+	fmt.Fprintln(w, "  1. Install the perplexity-browser Cursor or Claude plugin (see docs/PLUGIN.md), or wire .agents/BOOTSTRAP.md.")
 	fmt.Fprintln(w, "     Disable any duplicate user-level perplexity-browser MCP so only one server runs.")
 	fmt.Fprintln(w, "     From the plugin clone: make build (or make install). See README for PERPLEXITY_BROWSER_* env.")
 	fmt.Fprintln(w, "  2. Login once: call perplexity_session (action=status). Sign in in the browser if need_login.")

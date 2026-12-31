@@ -10,8 +10,8 @@ ROLE & BOUNDARIES
   Does not start on bare invocation; use explicit serve for the MCP transport.
 
 AGENT OPERATING GUIDE
-  Read AGENTS.md and ai-copilots/skills/perplexity-browser-ops/SKILL.md before build/smoke.
-  Research workflow: ai-copilots/skills/perplexity-browser-research/SKILL.md
+  Read AGENTS.md and .agents/skills/perplexity-browser-ops/SKILL.md before build/smoke.
+  Research workflow: .agents/skills/perplexity-browser-research/SKILL.md
 
 COMMANDS BY RISK & LIFECYCLE
   Inspect & Validate

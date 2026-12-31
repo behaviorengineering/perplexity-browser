@@ -4,5 +4,5 @@
   "version": "0.1.0",
   "repository": "https://github.com/xynova-labs/perplexity-browser",
   "keywords": ["perplexity", "mcp", "research"],
-  "skills": ["ai-copilots/skills"]
+  "skills": [".agents/skills"]
 }
