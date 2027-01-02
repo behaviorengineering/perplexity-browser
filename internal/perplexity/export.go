@@ -12,7 +12,7 @@ import (
 
 	"github.com/mxschmitt/playwright-go"
 
-	"github.com/behaviorengineering/perplexity-browser/internal/result"
+	"github.com/xynova-labs/perplexity-browser/internal/result"
 )
 
 var noiseLine = regexp.MustCompile(`(?i)^(answer|links|images|share|sources|ask a follow-up|search|computer|model|related|images?)$`)

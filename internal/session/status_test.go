@@ -3,8 +3,8 @@ package session
 import (
 	"testing"
 
-	"github.com/behaviorengineering/perplexity-browser/internal/config"
-	"github.com/behaviorengineering/perplexity-browser/internal/result"
+	"github.com/xynova-labs/perplexity-browser/internal/config"
+	"github.com/xynova-labs/perplexity-browser/internal/result"
 )
 
 func TestApplyNeedLoginMessages(t *testing.T) {

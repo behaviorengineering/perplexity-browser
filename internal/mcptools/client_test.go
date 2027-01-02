@@ -16,9 +16,9 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/mxschmitt/playwright-go"
 
-	"github.com/behaviorengineering/perplexity-browser/internal/config"
-	"github.com/behaviorengineering/perplexity-browser/internal/mcptools"
-	"github.com/behaviorengineering/perplexity-browser/internal/session"
+	"github.com/xynova-labs/perplexity-browser/internal/config"
+	"github.com/xynova-labs/perplexity-browser/internal/mcptools"
+	"github.com/xynova-labs/perplexity-browser/internal/session"
 )
 
 func TestMCPClientDiagnoseWithoutBrowser(t *testing.T) {

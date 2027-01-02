@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/behaviorengineering/perplexity-browser/internal/config"
-	"github.com/behaviorengineering/perplexity-browser/internal/perplexity"
+	"github.com/xynova-labs/perplexity-browser/internal/config"
+	"github.com/xynova-labs/perplexity-browser/internal/perplexity"
 )
 
 func TestDiagnoseNilContext(t *testing.T) {

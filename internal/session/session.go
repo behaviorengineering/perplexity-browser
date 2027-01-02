@@ -12,11 +12,11 @@ import (
 
 	"github.com/mxschmitt/playwright-go"
 
-	"github.com/behaviorengineering/perplexity-browser/internal/clients/cdp"
-	"github.com/behaviorengineering/perplexity-browser/internal/config"
-	"github.com/behaviorengineering/perplexity-browser/internal/observability"
-	"github.com/behaviorengineering/perplexity-browser/internal/perplexity"
-	"github.com/behaviorengineering/perplexity-browser/internal/result"
+	"github.com/xynova-labs/perplexity-browser/internal/clients/cdp"
+	"github.com/xynova-labs/perplexity-browser/internal/config"
+	"github.com/xynova-labs/perplexity-browser/internal/observability"
+	"github.com/xynova-labs/perplexity-browser/internal/perplexity"
+	"github.com/xynova-labs/perplexity-browser/internal/result"
 )
 
 // PlaywrightStart starts the Playwright driver.

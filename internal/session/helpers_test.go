@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/behaviorengineering/perplexity-browser/internal/config"
+	"github.com/xynova-labs/perplexity-browser/internal/config"
 )
 
 func testLogger() *slog.Logger {

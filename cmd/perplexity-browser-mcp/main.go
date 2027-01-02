@@ -4,7 +4,7 @@ package main
 import (
 	"os"
 
-	"github.com/behaviorengineering/perplexity-browser/internal/cli"
+	"github.com/xynova-labs/perplexity-browser/internal/cli"
 )
 
 func main() {

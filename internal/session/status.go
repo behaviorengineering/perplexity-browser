@@ -3,7 +3,7 @@ package session
 import (
 	"context"
 
-	"github.com/behaviorengineering/perplexity-browser/internal/result"
+	"github.com/xynova-labs/perplexity-browser/internal/result"
 )
 
 const (

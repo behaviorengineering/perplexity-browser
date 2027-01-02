@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/behaviorengineering/perplexity-browser/internal/clients/outbound"
+	"github.com/xynova-labs/perplexity-browser/internal/clients/outbound"
 )
 
 // LaunchConfig is the Chrome CDP auto-launch surface.

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/behaviorengineering/perplexity-browser/internal/clients/cdp"
-	"github.com/behaviorengineering/perplexity-browser/internal/observability"
+	"github.com/xynova-labs/perplexity-browser/internal/clients/cdp"
+	"github.com/xynova-labs/perplexity-browser/internal/observability"
 )
 
 func (m *Manager) connectCDPLocked(ctx context.Context) (err error) {

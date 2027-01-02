@@ -11,7 +11,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// Version is set by GoReleaser via -ldflags -X github.com/behaviorengineering/perplexity-browser/internal/cli.Version=...
+// Version is set by GoReleaser via -ldflags -X github.com/xynova-labs/perplexity-browser/internal/cli.Version=...
 var Version = "dev"
 
 type exitError struct {

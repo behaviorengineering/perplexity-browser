@@ -6,7 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/behaviorengineering/perplexity-browser/internal/bootstrap"
+	"github.com/xynova-labs/perplexity-browser/internal/bootstrap"
 )
 
 func newInitCommand() *cobra.Command {

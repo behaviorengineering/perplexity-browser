@@ -10,7 +10,7 @@ import (
 
 	"github.com/mxschmitt/playwright-go"
 
-	"github.com/behaviorengineering/perplexity-browser/internal/perplexity"
+	"github.com/xynova-labs/perplexity-browser/internal/perplexity"
 )
 
 func TestTryUIExportMarkdownSavesFile(t *testing.T) {

@@ -9,7 +9,7 @@ import (
 
 	"github.com/mxschmitt/playwright-go"
 
-	"github.com/behaviorengineering/perplexity-browser/internal/perplexity"
+	"github.com/xynova-labs/perplexity-browser/internal/perplexity"
 )
 
 // ExtractProbe is a headed-smoke snapshot of prompt vs answer before export assembly.

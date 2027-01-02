@@ -13,7 +13,7 @@ import (
 
 	"github.com/mxschmitt/playwright-go"
 
-	"github.com/behaviorengineering/perplexity-browser/internal/observability"
+	"github.com/xynova-labs/perplexity-browser/internal/observability"
 )
 
 // threadState is persisted per logical session under sessions/<id>.json.

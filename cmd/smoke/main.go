@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/behaviorengineering/perplexity-browser/internal/config"
-	"github.com/behaviorengineering/perplexity-browser/internal/session"
+	"github.com/xynova-labs/perplexity-browser/internal/config"
+	"github.com/xynova-labs/perplexity-browser/internal/session"
 )
 
 func main() {

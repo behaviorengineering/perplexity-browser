@@ -10,9 +10,9 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/behaviorengineering/perplexity-browser/internal/observability"
-	"github.com/behaviorengineering/perplexity-browser/internal/result"
-	"github.com/behaviorengineering/perplexity-browser/internal/session"
+	"github.com/xynova-labs/perplexity-browser/internal/observability"
+	"github.com/xynova-labs/perplexity-browser/internal/result"
+	"github.com/xynova-labs/perplexity-browser/internal/session"
 )
 
 // Register attaches v1 tools to the MCP server.

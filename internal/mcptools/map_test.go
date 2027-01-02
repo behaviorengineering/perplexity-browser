@@ -3,8 +3,8 @@ package mcptools
 import (
 	"testing"
 
-	"github.com/behaviorengineering/perplexity-browser/internal/result"
-	"github.com/behaviorengineering/perplexity-browser/internal/session"
+	"github.com/xynova-labs/perplexity-browser/internal/result"
+	"github.com/xynova-labs/perplexity-browser/internal/session"
 )
 
 func TestMapTurnKeepsNeedLogin(t *testing.T) {

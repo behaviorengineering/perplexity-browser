@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/behaviorengineering/perplexity-browser/internal/config"
+	"github.com/xynova-labs/perplexity-browser/internal/config"
 )
 
 func testCtx() context.Context {

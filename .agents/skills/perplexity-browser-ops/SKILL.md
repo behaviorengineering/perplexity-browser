@@ -9,7 +9,7 @@ description: >-
 
 # Perplexity Browser MCP ops
 
-**Module:** `github.com/behaviorengineering/perplexity-browser`
+**Module:** `github.com/xynova-labs/perplexity-browser`
 
 Regression tests (in-memory MCP client, ⋯ download fixture): skill `perplexity-browser-test`. Research tools: skill `perplexity-browser-research`.
 
