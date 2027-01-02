@@ -15,7 +15,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-const tracerName = "github.com/behaviorengineering/perplexity-browser"
+const tracerName = "github.com/xynova-labs/perplexity-browser"
 
 // Init installs a tracer provider. When an OTLP endpoint env is set, spans export
 // over OTLP/HTTP. Otherwise the default noop provider stays in place.

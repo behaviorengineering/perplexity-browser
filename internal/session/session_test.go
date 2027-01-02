@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/behaviorengineering/perplexity-browser/internal/perplexity"
+	"github.com/xynova-labs/perplexity-browser/internal/perplexity"
 )
 
 func TestIsTargetClosed(t *testing.T) {

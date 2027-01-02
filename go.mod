@@ -1,14 +1,14 @@
-module github.com/behaviorengineering/perplexity-browser
+module github.com/xynova-labs/perplexity-browser
 
 go 1.27.0
 
 require (
-	github.com/behaviorengineering/processconcierge v0.1.0
 	github.com/failsafe-go/failsafe-go v0.9.8
 	github.com/modelcontextprotocol/go-sdk v1.4.0
 	github.com/mxschmitt/playwright-go v0.6100.0
 	github.com/shirou/gopsutil/v4 v4.26.10
 	github.com/spf13/cobra v1.10.2
+	github.com/xynova-engineering/processconcierge v0.2.0
 	go.opentelemetry.io/otel v1.46.0
 	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp v1.46.0
 	go.opentelemetry.io/otel/sdk v1.46.0

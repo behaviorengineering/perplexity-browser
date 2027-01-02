@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/behaviorengineering/perplexity-browser/internal/clients/outbound"
+	"github.com/xynova-labs/perplexity-browser/internal/clients/outbound"
 )
 
 // WaitReady polls CDP /json/version until HTTP 200 or ctx ends.

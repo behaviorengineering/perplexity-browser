@@ -10,7 +10,7 @@ description: >-
 
 # Perplexity Browser MCP tests
 
-**Module:** `github.com/behaviorengineering/perplexity-browser`
+**Module:** `github.com/xynova-labs/perplexity-browser`
 
 Load this skill when Search, export, or MCP JSON looks wrong. Plugin binary install: skill `perplexity-browser-ops`. Live research tools: skill `perplexity-browser-research`.
 

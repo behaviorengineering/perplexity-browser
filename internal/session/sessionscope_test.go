@@ -3,7 +3,7 @@ package session_test
 import (
 	"testing"
 
-	"github.com/behaviorengineering/perplexity-browser/internal/session"
+	"github.com/xynova-labs/perplexity-browser/internal/session"
 )
 
 func TestSanitizeSessionIDExported(t *testing.T) {

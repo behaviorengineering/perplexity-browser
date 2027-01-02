@@ -8,7 +8,7 @@ import (
 
 	"github.com/mxschmitt/playwright-go"
 
-	"github.com/behaviorengineering/perplexity-browser/internal/config"
+	"github.com/xynova-labs/perplexity-browser/internal/config"
 )
 
 func TestEnsureBrowserUsesInjectedPlaywrightStart(t *testing.T) {

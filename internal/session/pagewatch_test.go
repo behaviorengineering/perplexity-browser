@@ -7,8 +7,8 @@ import (
 
 	"github.com/mxschmitt/playwright-go"
 
-	"github.com/behaviorengineering/perplexity-browser/internal/config"
-	"github.com/behaviorengineering/perplexity-browser/internal/session/pagewatch"
+	"github.com/xynova-labs/perplexity-browser/internal/config"
+	"github.com/xynova-labs/perplexity-browser/internal/session/pagewatch"
 )
 
 func TestAttachWatch_nilPageReturnsNil(t *testing.T) {

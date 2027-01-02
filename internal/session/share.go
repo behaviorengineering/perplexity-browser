@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"github.com/behaviorengineering/processconcierge/pkg/slots"
 	"github.com/shirou/gopsutil/v4/process"
+	"github.com/xynova-engineering/processconcierge/pkg/slots"
 )
 
 // shareSlotCount is how many servers can share one Chrome at once. Every server on a port must agree on it.

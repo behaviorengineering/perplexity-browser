@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/behaviorengineering/perplexity-browser/internal/config"
+	"github.com/xynova-labs/perplexity-browser/internal/config"
 )
 
 const (

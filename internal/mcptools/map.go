@@ -1,7 +1,7 @@
 package mcptools
 
 import (
-	"github.com/behaviorengineering/perplexity-browser/internal/result"
+	"github.com/xynova-labs/perplexity-browser/internal/result"
 )
 
 func mapTurn(out result.Turn, err error) result.Turn {

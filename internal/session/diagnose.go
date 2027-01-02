@@ -4,8 +4,8 @@ import (
 	"context"
 	"strings"
 
-	"github.com/behaviorengineering/perplexity-browser/internal/perplexity"
-	"github.com/behaviorengineering/perplexity-browser/internal/result"
+	"github.com/xynova-labs/perplexity-browser/internal/perplexity"
+	"github.com/xynova-labs/perplexity-browser/internal/result"
 )
 
 const (

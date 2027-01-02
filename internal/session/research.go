@@ -11,10 +11,10 @@ import (
 
 	"github.com/mxschmitt/playwright-go"
 
-	"github.com/behaviorengineering/perplexity-browser/internal/observability"
-	"github.com/behaviorengineering/perplexity-browser/internal/perplexity"
-	"github.com/behaviorengineering/perplexity-browser/internal/result"
-	"github.com/behaviorengineering/perplexity-browser/internal/session/pagewatch"
+	"github.com/xynova-labs/perplexity-browser/internal/observability"
+	"github.com/xynova-labs/perplexity-browser/internal/perplexity"
+	"github.com/xynova-labs/perplexity-browser/internal/result"
+	"github.com/xynova-labs/perplexity-browser/internal/session/pagewatch"
 )
 
 func (m *Manager) stampSession(out *result.Base, sessionID string) {

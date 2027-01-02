@@ -3,7 +3,7 @@ package pagewatch
 import (
 	"testing"
 
-	"github.com/behaviorengineering/perplexity-browser/internal/result"
+	"github.com/xynova-labs/perplexity-browser/internal/result"
 )
 
 func TestIsComposeResetURL(t *testing.T) {

@@ -10,7 +10,7 @@ This module is the Perplexity Browser MCP (headed Playwright). Humans read [READ
 
 Install via the **perplexity-browser** plugin ([docs/PLUGIN.md](docs/PLUGIN.md)), or link the skills with [.agents/BOOTSTRAP.md](.agents/BOOTSTRAP.md) when the plugin is unavailable. Resolve:
 
-`go list -m -f '{{.Dir}}' github.com/behaviorengineering/perplexity-browser`
+`go list -m -f '{{.Dir}}' github.com/xynova-labs/perplexity-browser`
 
 ## Where agents find the skills
 
