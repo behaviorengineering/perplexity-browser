@@ -1,6 +1,6 @@
 # Link the perplexity-browser skills into another project
 
-For an AI agent working in a project that uses `github.com/behaviorengineering/perplexity-browser`. Inside this repository there is nothing to do: Cursor and Codex read `.agents/skills`, and the links for Claude Code are committed.
+For an AI agent working in a project that uses `github.com/behaviorengineering/perplexity-browser`. Inside this repository there is nothing to do: Cursor and Codex read `.agents/skills`, and each computer makes its own links for Claude Code in `.claude/skills`, named `octo_<skill>`, and git doesn't track them.
 
 **Preferred:** install the perplexity-browser plugin for Cursor or Claude Code ([docs/PLUGIN.md](../docs/PLUGIN.md)). It loads the skills from `.agents/skills/` without links. MUST NOT link them as well, or each skill shows up twice.
 

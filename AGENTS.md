@@ -14,7 +14,7 @@ Install via the **perplexity-browser** plugin ([docs/PLUGIN.md](docs/PLUGIN.md))
 
 ## Where agents find the skills
 
-Skills live in `.agents/skills/`. Cursor and Codex read that folder themselves, and Claude Code finds each skill through a link in `.claude/skills/`.
+Skills live in `.agents/skills/`. Cursor and Codex read that folder themselves, and Claude Code finds each skill through a link in `.claude/skills/` that each computer makes for itself. Git doesn't track those links.
 
 ## SonarCloud
 
